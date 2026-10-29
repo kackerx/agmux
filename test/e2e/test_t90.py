@@ -13,6 +13,7 @@ needs = unittest.skipUnless(t90_ready(), "T90 is not in this binary yet: written
 PLAIN = dict(TMUX="/tmp/fake-tmux,1,0", TMUX_PANE="%1")
 POPUP = dict(TMUX="/tmp/fake-tmux,1,0")
 FUNCTION = r'''agmux() { local f d; f=$(mktemp) || return; AGMUX_CWD_FILE=$f command agmux "$@"; local rc=$?; [[ -s $f ]] && d=$(<"$f") && cd -- "$d"; rm -f -- "$f"; return $rc; }'''
+FUNCTION_ZSH = r'''agmux() { local f d rc; f=$(mktemp) || return; { AGMUX_CWD_FILE=$f command agmux "$@"; rc=$?; [[ -s $f ]] && d=$(<"$f") && cd -- "$d"; } always { rm -f -- "$f"; }; return $rc; }'''  # 7c33aec: zsh's own form (a ctrl+c in the middle still removes the file); bash keeps the spec's FUNCTION
 SHELLS = {"zsh": ("zsh", "-f", "-i"), "bash": ("bash", "--norc", "--noprofile", "-i")}
 squash = lambda s: re.sub(r"\s+", " ", s).strip()
 real = os.path.realpath
@@ -25,11 +26,14 @@ class Sh(Term):
     """an interactive shell in a pane (a real pty): PATH = the recall fakes (claude, ...) + a directory that holds `agmux` (the binary under test) [+ the fake tmux]; `$TMPDIR` is a directory of its own so that a
     leftover temp file is seen; `say(cmd)` types a line; `sync()` waits until the shell is back at its prompt (a sentinel it echoes)"""
 
-    def __init__(self, env, shell, w=220, h=40, cwd=None, tmux=False, **extra):
+    def __init__(self, env, shell, w=220, h=40, cwd=None, tmux=False, slow=False, **extra):
         self.env, self.w, self.h, self.name, self.n = env, w, h, "s" + uuid.uuid4().hex[:8], 0
         self.shim = env.tmp / "shim"; self.shim.mkdir(exist_ok=True)
-        if not (self.shim / "agmux").exists(): (self.shim / "agmux").symlink_to(BIN)
+        if slow: (self.shim / "agmux").write_text(f"#!/bin/sh\n[ \"$1\" = show ] && sleep 30\nexec {shlex.quote(BIN)} \"$@\"\n"); (self.shim / "agmux").chmod(0o755)  # a call that is still running when ctrl+c comes
+        elif not (self.shim / "agmux").exists(): (self.shim / "agmux").symlink_to(BIN)
         self.tmpdir = env.tmp / "tmpdir"; self.tmpdir.mkdir(exist_ok=True)
+        mk = self.shim / "mktemp"  # macOS mktemp ignores $TMPDIR (it asks the system for the user's temp dir): this one puts the file where the test looks, so that "no temp file left" is a real check
+        mk.write_text('#!/bin/sh\nexec /usr/bin/mktemp "${TMPDIR:-/tmp}/tmp.XXXXXXXX"\n'); mk.chmod(0o755)
         base = env.environ(tmux=tmux); path = f"{base['PATH'].split(':')[0]}:{self.shim}:" + ":".join(base["PATH"].split(":")[1:])
         e = env.environ(tmux=tmux, PATH=path, TMPDIR=str(self.tmpdir), PS1="$ ", PROMPT="$ ", **extra)
         cmd = "env -i " + " ".join(f"{k}={shlex.quote(v)}" for k, v in e.items()) + " " + " ".join(map(shlex.quote, (shutil.which(SHELLS[shell][0]), *SHELLS[shell][1:])))
@@ -44,6 +48,8 @@ class Sh(Term):
         self.n += 1; self.say(f'echo SYN""C-{self.n}'); ok = wait(lambda: re.search(rf"(?m)^SYNC-{self.n}$", self.text()), timeout); assert ok, "the shell does not answer:\n" + self.text(); return ok
 
     def joined(self): return tm("capture-pane", "-p", "-J", "-t", self.name).stdout
+
+    def reports(self): return re.findall(r"(?m)^RC\[(\d+)\] CWD\[(.*)\]$", self.joined())
 
     def report(self, timeout=15):
         """what `echo "RC[$?] CWD[$PWD]"` said after the last command: (rc, pwd); the typed line has `$` in it, the answer has the values"""
@@ -126,8 +132,9 @@ class InShell(Layer):
 
     def run_ui(self, t, line="agmux -r wrap", keys=("Enter",), wait_for=("wrap-1", "wrap-2")):
         """type `line; echo RC CWD`, wait for the screen of the UI, press keys, wait for the shell's report: (rc, pwd)"""
-        t.say(line + '; echo "RC[$?] CWD[$PWD]"'); self.at_resume_screen(t, *wait_for)
+        n0 = len(t.reports()); t.say(line + '; echo "RC[$?] CWD[$PWD]"'); self.at_resume_screen(t, *wait_for)
         for k in keys: t.keys(k); time.sleep(0.4)
+        if keys[-1] == "Enter" and not wait(lambda: len(t.reports()) > n0, 5): t.keys("Enter")  # an enter while the index is still being built is ignored (design: window in the making): once more
         return t.report()
 
     def test_after_the_eval_a_resume_leaves_the_shell_in_the_session_directory(self):
@@ -169,7 +176,12 @@ class InShell(Layer):
 
 
 @needs
-class Zsh(InShell, unittest.TestCase): SHELL = "zsh"
+class Zsh(InShell, unittest.TestCase):
+    SHELL = "zsh"
+
+    def test_a_ctrl_c_in_the_middle_of_a_call_leaves_no_temp_file_and_the_shell_stays_put(self):
+        t = Sh(self.env, "zsh", cwd=self.start_dir, slow=True); self.addCleanup(t.close); self.enable(t); t.say("agmux show"); self.assertTrue(wait(lambda: self.leftovers(), 6), "the function made its temp file and the call is running"); t.keys("C-c"); time.sleep(0.8); t.sync()
+        self.assertEqual(self.leftovers(), [], "`always`: the file goes also when the call is interrupted"); t.say('echo "RC[0] CWD[$PWD]"'); self.assertTrue(wait(lambda: t.reports(), 8)); self.assertEqual(real(t.reports()[-1][1]), real(str(self.start_dir)), "and the shell is where it was")
 
 
 @needs
@@ -182,10 +194,10 @@ class Printed(unittest.TestCase):
         return subprocess.run([BIN, "shell", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=10, env={"PATH": "/usr/bin:/bin", "HOME": home or "/nonexistent", "LANG": "en_US.UTF-8"})
 
     def test_zsh_prints_the_function_of_the_spec_and_nothing_else(self):
-        r = self.sh("zsh"); self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(r.stderr, ""); self.assertEqual(squash(r.stdout), squash(FUNCTION), "the function as the spec gives it (whitespace aside)")
+        r = self.sh("zsh"); self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(r.stderr, ""); self.assertEqual(squash(r.stdout), squash(FUNCTION_ZSH), "zsh: the function with `{ ... } always { rm -f }` (whitespace aside)")
 
-    def test_bash_prints_the_same_section(self):
-        z, b = self.sh("zsh"), self.sh("bash"); self.assertEqual(b.returncode, 0, b.stderr); self.assertEqual(b.stdout, z.stdout, "design: bash is the same text")
+    def test_bash_prints_the_function_of_the_spec(self):
+        b = self.sh("bash"); self.assertEqual(b.returncode, 0, b.stderr); self.assertEqual(b.stderr, ""); self.assertEqual(squash(b.stdout), squash(FUNCTION), "bash: the spec's text, unchanged"); self.assertNotEqual(b.stdout, self.sh("zsh").stdout, "7c33aec: the two differ (`always` is zsh's)")
 
     def test_the_output_is_deterministic_and_has_no_side_effects(self):
         import tempfile
