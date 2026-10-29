@@ -2,6 +2,7 @@
 [avatars.bind] come sorted after the comment block; the output is a valid config that reads back to the same output. Spec: specs/m3-config/tasks.md T50. Oracle: the golden file in the source tree under test."""
 import difflib, subprocess, tomllib, unittest
 from lib import *
+from lib_recall import t89_ready
 
 TEMPLATE = (SRC / "internal" / "config" / "testdata" / "config.example.toml").read_text()
 
@@ -32,8 +33,13 @@ class Default(Base):
         out = self.out(); d = tomllib.loads(out); self.assertEqual(set(d), {"keys", "colors", "layout", "ui", "avatars"}); self.assertEqual(d["avatars"]["bind"], {}, "an empty [avatars.bind]")
         from test_t17 import DEFAULT_KEYS
         for a in DEFAULT_KEYS: self.assertRegex(out, rf"(?m)^{a} = \[.*\]\s+# default: ", a)
-        self.assertEqual(sorted(d["keys"]), sorted(DEFAULT_KEYS)); self.assertEqual(len(d["colors"]), 22, "every color (T82 added the three recall frames)")
+        self.assertEqual(sorted(d["keys"]), sorted(DEFAULT_KEYS)); self.assertEqual(len(d["colors"]), 22, "every color (T82 added the three recall frames; T88 renamed two of them)")
         for k in list(d["keys"]) + list(d["colors"]) + ["max_columns", "flow", "group_by", "renderer", "default"]: self.assertRegex(out, rf"(?m)^{k} = .*# default: ", k)
+
+    @unittest.skipUnless(t89_ready(), "T89 is not in this binary yet")
+    def test_the_layout_section_has_the_recall_border_style_with_its_default_note(self):
+        out = self.out(); self.assertEqual(tomllib.loads(out)["layout"]["recall_border"], "thick"); self.assertRegex(out, r'(?m)^recall_border = "thick" +# default: ', "the [layout] line")
+        self.assertEqual(len(tomllib.loads(out)["colors"]), 22, "the colour of the same name is in [colors], not instead of it"); self.assertRegex(out, r'(?m)^recall_border = "#6272a4" +# default: ', "the [colors] line")
 
     def test_the_template_ends_with_the_bind_section_and_its_comments(self):
         out = self.out(); self.assertTrue(out.rstrip().endswith("`agmux avatars import <sheet.png> --name <id>`.")); self.assertTrue(out.endswith("\n"))

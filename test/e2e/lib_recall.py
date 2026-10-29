@@ -266,9 +266,45 @@ def scroll_corpus(env, n=80):
     env.claude_file(str(d), sid, claude_lines(sid, str(d), "main", [("u", f"scrollme line {i:03d}") for i in range(1, n + 1)], title="scroll-session"), age=1); return sid, str(d)
 
 
+_ready = {}
+
+
+def _config_out():
+    """`agmux config` of the binary under test with no config at all (cached: every test module asks)"""
+    if "config" not in _ready:
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            r = subprocess.run([BIN, "config"], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "HOME": d, "XDG_CONFIG_HOME": d}, timeout=10)
+        _ready["config"] = r.stdout
+    return _ready["config"]
+
+
+FORCE = bool(os.environ.get("AGMUX_T91_FORCE"))  # run the T87-T90 cases whether or not the binary has them (to see them red against an old one)
+
+
 def t83_ready():
-    """T79–T82 delivered? `agmux config` lists the three recall border colours once T82 is in (the other three tasks ship in the same batch)"""
-    import tempfile
-    with tempfile.TemporaryDirectory() as d:
-        r = subprocess.run([BIN, "config"], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "HOME": d, "XDG_CONFIG_HOME": d}, timeout=10)
-    return "recall_input" in r.stdout
+    """T79–T82 delivered? `agmux config` lists the recall border colours once T82 is in (the other three tasks ship in the same batch); T88 renamed two of them, so either set counts"""
+    out = _config_out(); return "recall_input" in out or "recall_focus" in out
+
+
+def t88_ready():
+    """T88 (focus colours `recall_border` / `recall_focus`, `recall_input` / `recall_list` gone) is in the binary"""
+    return FORCE or "recall_focus" in _config_out()
+
+
+def t89_ready():
+    """T89 (`[layout] recall_border = "thick" | "rounded"`) is in the binary"""
+    return FORCE or re.search(r'(?m)^recall_border = "(thick|rounded)"', _config_out()) is not None
+
+
+def t90_ready():
+    """T90 (`agmux shell zsh`) is in the binary"""
+    if FORCE: return True
+    if "shell" not in _ready:
+        r = subprocess.run([BIN, "shell", "zsh"], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"}, timeout=10, stdin=subprocess.DEVNULL); _ready["shell"] = r.returncode == 0 and "AGMUX_CWD_FILE" in r.stdout
+    return _ready["shell"]
+
+
+def t87_ready():
+    """T87 has no mark of its own in the binary (a bug fix): it counts as delivered with any of the rest of the batch"""
+    return t88_ready() or t89_ready() or t90_ready()

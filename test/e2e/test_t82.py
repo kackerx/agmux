@@ -1,6 +1,8 @@
 """T82 three thick borders on the recall screen (T83, tester side; written from the spec before the code: specs/m6-recall/design.md §2「边框」, specs/m3-config/tasks.md 第十六批 T82): input box, list box and preview box,
-each in its own thick (┏━┓ ┃ ┗━┛) border, colours `[colors] recall_input` / `recall_list` / `recall_preview` (defaults #ff8ebe / #6272a4 / #bd93f9); a title sits in the top border: the list `n/total`, the preview the session's
-name, the input none. Narrower than 100 columns only the first two boxes are drawn. The three boxes together never need more rows than the terminal has (the list gets fewer rows). Same on the board's `?`.
+each in its own thick (┏━┓ ┃ ┗━┛) border; a title sits in the top border: the list `n/total`, the preview the session's name, the input none.
+T88 (第十七批) changed the colours: before it `[colors] recall_input` / `recall_list` / `recall_preview` (#ff8ebe / #6272a4 / #bd93f9); after it `recall_focus` (the input box in the typing state) / `recall_border` (the
+box that has no focus: the list in the typing state) / `recall_preview` (same defaults). These cases all run in the TYPING state, so input = the focus colour and list = the border colour in both generations: `KEYS` says which
+names the binary under test has (lib_recall.t88_ready()); the two states and the old keys are test_t88's. T89 made the border style a choice: `boxes(t, style)` reads either. Narrower than 100 columns only the first two boxes are drawn. The three boxes together never need more rows than the terminal has (the list gets fewer rows). Same on the board's `?`.
 Read from the screen: corners, sides and their colours (tmux reads a colour 1 off: a tolerance of 3). Skipped until T79-T82 are in the binary (lib_recall.t83_ready())."""
 import pathlib, re, subprocess, tempfile, time, unittest
 from lib import wait, plain_config
@@ -9,25 +11,27 @@ from lib_recall import *
 needs = unittest.skipUnless(t83_ready(), "T79-T82 are not in this binary yet: written from the spec")
 PLAIN = dict(TMUX="/tmp/fake-tmux,1,0", TMUX_PANE="%1")
 DEFAULT = {"input": (255, 142, 190), "list": (98, 114, 164), "preview": (189, 147, 249)}
+KEYS = ("recall_focus", "recall_border", "recall_preview") if t88_ready() else ("recall_input", "recall_list", "recall_preview")  # (input box, list box, preview box) in the typing state
+STYLES = {"thick": "┏┓┗┛┃━", "rounded": "╭╮╰╯│─"}  # top-left, top-right, bottom-left, bottom-right, side, horizontal
 
 
 def near(fg, rgb, tol=3):
     return fg is not None and fg[0] == "rgb" and all(abs(a - b) <= tol for a, b in zip(fg[1:], rgb))
 
 
-def boxes(t):
-    """every thick box on the screen: dicts with top row r, left column c, right column c2, bottom row r2, the title between the top corners, the colour of the top-left corner and whether the frame is whole (every side
+def boxes(t, style="thick"):
+    """every box of the style (thick ┏━┓ or rounded ╭─╮) on the screen: dicts with top row r, left column c, right column c2, bottom row r2, the title between the top corners, the colour of the top-left corner and whether the frame is whole (every side
     cell ┃ and every bottom cell ━ in the colour of the corner)"""
-    snap = t.snap(); out = []
+    tl, tr, bl, br, side, hor = STYLES[style]; snap = t.snap(); out = []
     for r, row in enumerate(snap):
         for c, cell in enumerate(row.cells):
-            if cell[0] != "┏": continue
-            c2 = next((i for i in range(c + 1, len(row.cells)) if row.cells[i][0] == "┓"), None)
+            if cell[0] != tl: continue
+            c2 = next((i for i in range(c + 1, len(row.cells)) if row.cells[i][0] == tr), None)
             if c2 is None: continue
-            r2 = next((i for i in range(r + 1, len(snap)) if len(snap[i].cells) > c and snap[i].cells[c][0] == "┗"), None)
+            r2 = next((i for i in range(r + 1, len(snap)) if len(snap[i].cells) > c and snap[i].cells[c][0] == bl), None)
             if r2 is None: continue
-            fg = cell[1]; title = "".join(x[0] for x in row.cells[c + 1:c2]).replace("━", "").strip()
-            whole = all(snap[i].cells[c][0] == "┃" and snap[i].cells[c2][0] == "┃" and snap[i].cells[c][1] == fg and snap[i].cells[c2][1] == fg for i in range(r + 1, r2)) and snap[r2].cells[c2][0] == "┛" and snap[r2].cells[c2][1] == fg
+            fg = cell[1]; title = "".join(x[0] for x in row.cells[c + 1:c2]).replace(hor, "").strip()
+            whole = all(snap[i].cells[c][0] == side and snap[i].cells[c2][0] == side and snap[i].cells[c][1] == fg and snap[i].cells[c2][1] == fg for i in range(r + 1, r2)) and snap[r2].cells[c2][0] == br and snap[r2].cells[c2][1] == fg
             out.append(dict(r=r, c=c, c2=c2, r2=r2, title=title, fg=fg, whole=whole))
     return sorted(out, key=lambda b: (b["c"] > 0 and b["r"] > 0, b["c"], b["r"]))
 
@@ -67,11 +71,11 @@ class Frames:
             lst = sorted(bs, key=lambda b: (b["c"], b["r"]))[1]; self.assertGreaterEqual(lst["r2"] - lst["r"] - 1, 1, f"h={h}: the list keeps at least a row"); t.close()
 
     def test_the_colours_come_from_the_config(self):
-        self.write('[colors]\nrecall_input = "#112233"\nrecall_list = "#445566"\nrecall_preview = "#778899"\n'); t = self.start(140, 40); inp, lst, prv = self.three(t)
+        self.write(f'[colors]\n{KEYS[0]} = "#112233"\n{KEYS[1]} = "#445566"\n{KEYS[2]} = "#778899"\n'); t = self.start(140, 40); inp, lst, prv = self.three(t)
         self.assertTrue(near(inp["fg"], (0x11, 0x22, 0x33)) and near(lst["fg"], (0x44, 0x55, 0x66)) and near(prv["fg"], (0x77, 0x88, 0x99)), [b["fg"] for b in (inp, lst, prv)]); self.assertTrue(all(b["whole"] for b in (inp, lst, prv)))
 
     def test_an_ansi_index_is_a_colour_too(self):
-        self.write('[colors]\nrecall_list = "2"\n'); t = self.start(140, 40); inp, lst, prv = self.three(t); self.assertEqual(lst["fg"], ("idx", 2)); self.assertTrue(near(inp["fg"], DEFAULT["input"]), "the others keep their default")
+        self.write(f'[colors]\n{KEYS[1]} = "2"\n'); t = self.start(140, 40); inp, lst, prv = self.three(t); self.assertEqual(lst["fg"], ("idx", 2)); self.assertTrue(near(inp["fg"], DEFAULT["input"]), "the others keep their default")
 
 
 @needs
@@ -110,14 +114,14 @@ class Config(unittest.TestCase):
 
     def test_the_template_lists_the_three_colours_with_their_defaults_in_the_colors_section(self):
         out = plain_config(self.run_config("").stdout); colours = out.split("[colors]")[1].split("[layout]")[0]
-        for k, v in (("recall_input", "#ff8ebe"), ("recall_list", "#6272a4"), ("recall_preview", "#bd93f9")): self.assertIn(f'{k} = "{v}"', colours)
+        for k, v in zip(KEYS, ("#ff8ebe", "#6272a4", "#bd93f9")): self.assertIn(f'{k} = "{v}"', colours)
 
     def test_what_is_set_is_read_back_and_prints_again_unchanged(self):
-        r = self.run_config('[colors]\nrecall_input = "#112233"\nrecall_preview = "5"\n'); self.assertEqual(r.returncode, 0, r.stderr); p = plain_config(r.stdout); self.assertIn('recall_input = "#112233"', p); self.assertIn('recall_preview = "5"', p)
+        r = self.run_config(f'[colors]\n{KEYS[0]} = "#112233"\nrecall_preview = "5"\n'); self.assertEqual(r.returncode, 0, r.stderr); p = plain_config(r.stdout); self.assertIn(f'{KEYS[0]} = "#112233"', p); self.assertIn('recall_preview = "5"', p)
         self.assertEqual(self.run_config(r.stdout).stdout, r.stdout, "idempotent")
 
     def test_a_bad_colour_is_one_line_naming_the_key_and_exit_1(self):
-        for key in ("recall_input", "recall_list", "recall_preview"):
+        for key in KEYS:
             r = self.run_config(f'[colors]\n{key} = "nonsense"\n'); self.assertEqual(r.returncode, 1, key); self.assertIn(key, r.stderr); self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
 
 
