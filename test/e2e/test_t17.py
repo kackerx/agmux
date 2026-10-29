@@ -5,13 +5,15 @@ No config file = the defaults (the T3/T4/T7/T9/T10/T12 suites all run without on
 """
 import subprocess, unittest
 from lib import *
+from lib_recall import t88_ready
 from test_t11 import PreviewBase, pane_text, CAT_CMD
 from test_t3 import ready, last_text_row, border_colours, STATUS_COLOUR, C_FOCUS, find_cards, by_name
 
 DEFAULT_KEYS = ["up", "down", "left", "right", "page_down", "page_up", "jump", "fold", "preview", "focus_preview", "leave_preview",
                 "preview_up", "preview_down", "reply", "handoff", "search", "next_match", "prev_match", "clear_filter", "flash", "group", "group_cwd", "group_project", "group_session", "group_state", "restart", "kill", "review", "avatar", "pin", "mark_read", "recall", "recall_filter", "recall_scope", "recall_copy", "recall_open", "recall_toggle", "recall_all", "recall_none", "quit", "exit", "confirm"]
 DEFAULT_COLOURS = ["working", "idle", "done", "attention", "focus", "match", "border", "name", "branch", "model", "effort", "agent", "dir",
-                   "bar_low", "bar_mid", "bar_high", "bar_empty", "muted", "disabled", "recall_input", "recall_list", "recall_preview"]
+                   "bar_low", "bar_mid", "bar_high", "bar_empty", "muted", "disabled"]
+DEFAULT_COLOURS += ["recall_focus", "recall_border", "recall_preview"] if t88_ready() else ["recall_input", "recall_list", "recall_preview"]  # T88 renamed two of the three recall frame colours (the count stays 22)
 
 
 class Base(unittest.TestCase):
@@ -56,7 +58,7 @@ class Defaults(Base):
         self.assertTrue(r.stdout.startswith("[keys]\n"), r.stdout)
         keys = r.stdout.split("[colors]")[0]; cols = r.stdout.split("[colors]")[1].split("[layout]")[0]  # [layout] (T25) and [avatars] (T18) follow the colours
         self.assertEqual([l.split(" = ")[0] for l in keys.splitlines()[1:] if l], DEFAULT_KEYS)
-        self.assertEqual([l.split(" = ")[0] for l in cols.splitlines() if l], DEFAULT_COLOURS)
+        got = [l.split(" = ")[0] for l in cols.splitlines() if l]; self.assertEqual(got[:-3], DEFAULT_COLOURS[:-3]); self.assertEqual(sorted(got[-3:]), sorted(DEFAULT_COLOURS[-3:]), "the three recall frame colours come last (their order among themselves is the template's)")
         for line in ('down = ["j", "down"]', 'reply = ["i"]', 'flash = ["s"]', 'focus_preview = ["tab"]', 'leave_preview = ["tab"]', 'quit = ["q", "esc"]', 'next_match = ["n"]', 'prev_match = ["N"]', 'working = "#ffb86c"', 'match = "#f2d06b"', 'name = "5"'):
             self.assertIn(line, r.stdout)
         p = self.cli("config", "--path"); self.assertEqual(p.returncode, 0, p.stderr)
