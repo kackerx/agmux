@@ -90,7 +90,7 @@ AGMUX_BIN=/tmp/agmux python3 -m unittest -v test_t4.Keys    # 只跑一组
 | `test_t88.py` | T88 焦点框色：两态 × 三框（没焦点灰 #6272a4、焦点 #ff8ebe、预览 #bd93f9）、配置里每个色、ANSI 序号、`/` · enter · esc 的跟随、面板开着颜色不变、<100 列；旧键 `recall_input` / `recall_list` 在 config 和 board 上一行报错 |
 | `test_t89.py` | T89 `[layout] recall_border` thick / rounded：三框一起换、无另一种字符、颜色 · 标题 · 几何不随样式变、面板一直圆角；模板与回读、坏值一行报错点名、`[colors]` 与 `[layout]` 同名两处各验各的 |
 | `test_t90.py` | T90 resume 后 shell 留在会话目录：`$AGMUX_CWD_FILE` 协议（`-r`、看板普通 pane 写；popup new-window 不写；不 resume 不写）、真 `zsh -f` 和 bash 里 eval 后 `pwd` = 会话目录、退出码透传、没 eval 目录不变、`$TMPDIR` 无残留、怪目录名；`agmux shell` 输出与 `agmux setup` 提示 |
-| `test_t92.py` | T92 tab 在 输入框 → 列表 → 预览 轮转：三框颜色签名（FGV / GFV / GGF）、预览态 j k 1 行 · ctrl+n/p · pgdn/pgup 3 行 · enter resume · esc 回列表 · `/` 回输入框、<100 列只两态、`focus_preview` 改绑 |
+| `test_t92.py` | T92 tab 在 输入框 → 列表 → 预览 轮转：三框颜色签名（FGV / GFV / GGF）、预览态 j k 1 行 · ctrl+n/p · pgdn/pgup 3 行 · enter resume · esc 回列表 · `/` 回输入框、<100 列只两态、预览态缩到 <100 列回选择态、筛选面板开着 tab 不做事、`focus_preview` 改绑 |
 | `test_t76.py` / `test_t77.py` | T76 `agmux -r` 界面 / T77 看板 `?` 入口的**骨架**：`FixtureSelfCheck`（假 claude / pi / pbcopy / `$EDITOR` 记 cwd·argv·stdin、`RTerm` 带 cwd 的真终端、`corpus()`）现在就跑；界面用例在 `agmux recall` 不带 `--dump` 可用前整体 skip（`lib_recall.ui_ready()`），按设计文档写，凭措辞 / 版面猜的地方标 `GUESS:`，T76 / T77 交付后先过一遍这些 |
 | `test_t7.py` | 固定排序（假 ccmux 每次轮询换数组顺序，卡片不动；同名按 id；组按 cwd 字符串）、`f` 折叠 / 展开（标题 ▾ ↔ ▸、其它组位置不动、折叠标题可获焦点且不响应 H/r/d/s/x、enter 展开、轮询不展开、不跨运行记忆） |
 

@@ -4,7 +4,7 @@
 enter resumes the selected session, esc goes back to the list (the query stays), `search` (/) goes to the input box. Under 100 columns there is no preview: tab turns between the two others only. The footer of the previewing
 state is one row. The colours are read from the screen as a three-letter signature: F = focus colour, G = grey (border), V = violet (preview), input / list / preview: typing FGV, selecting GFV, previewing GGF.
 Hosts: `agmux -r` and the board's `?` (an ordinary pane). Skipped until the batch is in the binary (lib_recall.t88_ready(): T92 ships with T88; if T88 lands first these will be red, not skipped).
-`GUESS:` marks what the spec leaves open (what a resize to under 100 columns does to the previewing state: not tested)."""
+A resize to under 100 columns in the previewing state goes back to the list; with the filter panel open tab does nothing (both added to design §2 by 535c4ab)."""
 import time, unittest
 from lib import wait
 from lib_recall import *
@@ -99,6 +99,18 @@ class Tab:
         t = self.start(w=99); self.is_(t, "FG", "typing", n=2)
         for want in ("GF", "FG", "GF", "FG"): t.keys("Tab"); time.sleep(0.4); self.is_(t, want, "no previewing state", n=2)
         t.lit(Q); time.sleep(0.5); t.keys("Tab"); time.sleep(0.5); self.is_(t, "GF", n=2); t.keys("j"); time.sleep(0.5); self.assertIsNotNone(row_of(t, Q)); self.assertTrue(t.alive())
+
+    def test_shrinking_the_window_under_100_columns_in_the_previewing_state_goes_back_to_the_list(self):
+        t = self.start(); t.lit(Q); time.sleep(0.5); t.keys("Tab", "Tab"); time.sleep(0.5); self.is_(t, PREVIEWING); t.resize(90, 40); time.sleep(0.8); self.is_(t, "GF", "no preview any more: the list has the focus (design: 回选择态)", n=2)
+        t.keys("j"); time.sleep(0.4); t.resize(140, 40); time.sleep(0.8); self.is_(t, SELECTING, "wide again: still the list"); self.assertTrue(wait(lambda: self.sel(t) == self.ids[1], 4), "its keys were the list's: j chose wrap-2 (it did not scroll a preview that was not there)")
+        t.resize(90, 40); time.sleep(0.6); t.keys("Tab"); time.sleep(0.4); self.is_(t, "FG", "the next tab goes to the input box, not to a preview that is not there", n=2)
+
+    def test_with_the_filter_panel_open_tab_does_nothing_in_either_state(self):
+        t = self.start()
+        for state, want in (("typing", TYPING), ("selecting", SELECTING)):
+            if state == "selecting": t.lit(Q); time.sleep(0.5); t.keys("Enter"); time.sleep(0.5)
+            self.is_(t, want, state); t.keys("C-f"); time.sleep(0.8); self.assertIn("╭", t.text(), "the panel is open"); t.keys("Tab", "Tab", "Tab"); time.sleep(0.6)
+            self.assertIn("╭", t.text(), f"{state}: tab did not close the panel"); t.esc(); time.sleep(0.6); self.assertNotIn("╭", t.text()); self.is_(t, want, f"{state}: three tabs behind the panel moved no focus"); self.assertTrue(t.alive())
 
     def test_at_exactly_100_columns_the_preview_is_there_and_tab_reaches_it(self):
         t = self.start(w=100); self.is_(t, TYPING); t.keys("Tab", "Tab"); time.sleep(0.5); self.is_(t, PREVIEWING)
