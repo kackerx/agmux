@@ -1,6 +1,6 @@
 """T88 the frame that has the focus is the lit one (T91, tester side; written from the spec before the code: specs/m6-recall/design.md §2「边框」, specs/m3-config/tasks.md 第十七批 T88):
 before it the input box and the list were both lit, so nobody saw which one the keys went to. Now: a box without the focus is grey (`[colors] recall_border`, #6272a4); the input box in the TYPING state and the list
-box in the SELECTING state are `recall_focus` (#ff8ebe); the preview box is always `recall_preview` (#bd93f9). With the filter panel open the colours do not change. `recall_input` / `recall_list` are gone: the old keys
+box in the SELECTING state are `recall_focus` (#ff8ebe); the preview box is `recall_preview` (#bd93f9) in both of them (T92 added a third state, the preview having the focus: test_t92). With the filter panel open the colours do not change. `recall_input` / `recall_list` are gone: the old keys
 are rejected by the rule every unknown colour name goes through (`colors.<name>: unknown color ...`, one line, exit 1; the spec says "unknown setting": the test wants the key named and `unknown`).
 Two states × three boxes on both hosts (`agmux -r` and the board's `?`), with the defaults and with every colour set in the config; the state follows enter / `/` / esc, not the mouse. The colours of the typing state with
 the OLD names are test_t82's (it reads `lib_recall.t88_ready()` to pick the names). Skipped until T88 is in the binary (lib_recall.t88_ready())."""
@@ -48,7 +48,7 @@ class Focus:
         t.keys("Enter"); time.sleep(0.6); self.want(t, GREY, FOCUS, msg="enter again")
         t.esc(); time.sleep(0.5); self.want(t, FOCUS, GREY, msg="esc clears the query and goes back to typing")
 
-    def test_the_preview_box_never_changes_colour_whatever_has_the_focus(self):
+    def test_the_preview_box_keeps_its_colour_in_the_two_states_of_the_input_and_the_list(self):
         t = self.start(); seen = []
         for step in (lambda: None, lambda: self.lock(t), lambda: t.keys("/"), lambda: t.keys("Enter"), lambda: t.esc()):
             step(); time.sleep(0.6); seen.append(frames(t)["preview"]["fg"])
