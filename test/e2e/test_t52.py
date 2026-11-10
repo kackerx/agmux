@@ -1,4 +1,4 @@
-"""T52 the `a` picker shows every row: rows = ceil(cells / 5) (35 cells -> 7 rows since T93), it scrolls only when the screen has no room below (or above) the card for all of them. Then it shows fewer rows and the box's own
+"""T52 the `a` picker shows every row: rows = ceil(cells / 5) (36 cells -> 8 rows since T95), it scrolls only when the screen has no room below (or above) the card for all of them. Then it shows fewer rows and the box's own
 borders say how many avatars are scrolled out: `╭─ ↑ 5 more ───╮` / `╰─ ↓ 10 more ──╯` (muted label, the rest of the rule in the focus colour, nothing when nothing is that way); the box keeps its height and place
 while the cursor moves; a one row box that fits beside the card goes there, not to the top of the screen. Spec: specs/m3-config/tasks.md T52 + design.md「选择框」; geometry is read off the screen (test_t18.find_grid).
 The oracle for the counts is the screen itself: the cells drawn are a run of whole grid rows of the listing, the label above counts the cells before the first one, the label below the cells after the last."""
@@ -9,7 +9,7 @@ from test_t18 import overlay, to_start, LISTING, SPRITE_NAMES, GRID_COLS
 import test_t32 as t32
 
 MUTED = (98, 114, 164)
-N, ROWS = len(LISTING), (len(LISTING) + 4) // 5  # T93: 30 sets + 5 sprites = 35 cells, 7 rows (it was 25 / 5)
+N, ROWS = len(LISTING), (len(LISTING) + 4) // 5  # T95: 31 sets + 5 sprites = 36 cells, 8 rows (30 + 5 / 7 at T93, 25 / 5 before)
 
 
 def near(a, b, d=3): return a is not None and all(abs(x - y) <= d for x, y in zip(a, b))  # the muted colour comes back from tmux a step off (97, 113, 163)
@@ -64,15 +64,15 @@ class Base(t32.Base):
 class Tall(Base):
     def test_every_cell_shows_all_rows_with_plain_borders_on_a_tall_screen(self):
         t = self.board(tmux=False, w=80, h=40, loose=True); ov = self.at_a2(t); self.assertEqual(ov["shown"], ROWS, t.text()); self.assertEqual(ov["box"][2:], (52, 2 + 3 * ROWS))
-        self.assertEqual([r["id"] for r in ov["rows"]], LISTING); self.assertEqual(len(LISTING), 35); self.assertEqual(edges(t.snap(), ov), (None, None), "no more line, the borders are a plain rule")
-        self.assertEqual([r["name"] for r in ov["rows"]][30:], SPRITE_NAMES, "the last row, the sprites, is on screen")
+        self.assertEqual([r["id"] for r in ov["rows"]], LISTING); self.assertEqual(len(LISTING), 36); self.assertEqual(edges(t.snap(), ov), (None, None), "no more line, the borders are a plain rule")
+        self.assertEqual([r["name"] for r in ov["rows"]][31:], SPRITE_NAMES, "the last row, the sprites, is on screen")
         t.keys("q"); time.sleep(0.2); self.assertIsNone(overlay(t.snap()))
 
     def test_the_box_never_moves_or_changes_while_the_cursor_walks_every_cell(self):
         t = self.board(tmux=False, w=80, h=40, loose=True); self.at_a2(t); self.walk(t, LISTING, rows=ROWS)
 
-    def test_rows_follow_the_cell_count_35_36_40_41(self):
-        for extra, rows, last in [(e, (N + e + 4) // 5, (N + e - 1) % 5 + 1) for e in (1, 5, 6)]:  # 36 -> 8 rows (1 in the last), 40 -> 8 (5), 41 -> 9 (1)
+    def test_rows_follow_the_cell_count_36_37_41_42(self):
+        for extra, rows, last in [(e, (N + e + 4) // 5, (N + e - 1) % 5 + 1) for e in (1, 5, 6)]:  # 37 -> 8 rows (1 in the last), 41 -> 9 (5), 42 -> 9 (1)
             with self.subTest(user_sets=extra):
                 names = [f"zz{k}" for k in range(extra)]
                 for n in names: write_avatar_set(self.cfg, n, {"idle": 1})
