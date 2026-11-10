@@ -750,3 +750,4 @@
 
 ### T100 e2e（tester，T98 之后）
 - 启动上传帧数 = 当前卡片用到的集的帧；`a` 打开后补传其余；新会话用新集后补传；同集只传一次；慢读者 / stall 回落照旧。
+- 用户验收（2026-11-10）：统一构图版脸被拉长、头被压扁。根因在来源导出脚本（rpg-uniform/scripts/export.py 110–116 行纵向分段拉伸 + 横向单独缩放，非等比），不是 agmux。第二十批不装；改请 shopify-orch 的作图 agent 用 Gemini Nano Banana 重做（只许等比缩放，交 rpg-v4/agmux 192×128，先出 paladin + sister 两个样）。第二十一批 T99 照常。
