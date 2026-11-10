@@ -765,3 +765,4 @@
 - dev 交付（worktree-agmux-dev-t101 c3a1aff，合回 main）：7 套 98 张 192×128，删 4 套；27 套 / 32 个；go test / make check 绿；e2e 只跟改到 py_compile。不走 tester，直接装。
 - 用户 2026-11-10 验收 7 个 RPG v4：「可以先这样」。出图规则记进 specs/avatar-art.md；待办：火影一组按同一比例重做。
 - dev 1d5a5cc（T99 退回修完，在 worktree-agmux-dev-t97）：handOver 计数式加锁，d 和 recall 的 e 共用；补两集单测、startUpload 抽出 tmux 里 / 外各测、走 Update 的触发单测；reviewer 三个探针全过（dd 0/10 卡死）；wmu 注释写明。送 reviewer 复审。
+- reviewer 复审 1d5a5cc 通过（dd 探针 0/10 卡死；变异 9 个全杀，含 tmux 里改按需被 TestStartUpload 杀）。合回 main，**T99 通过**，不走 tester，直接装。tmux 外旧 e2e 约 34 条「启动传全部帧」类仍红，待补跟改。
