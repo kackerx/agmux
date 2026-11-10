@@ -696,3 +696,15 @@
 - dev 3272c26（2 必改 + a–e；zsh 函数带 always、bash 照旧所以两者输出不同；直通态不过滤；exec 失败截空 cwd 文件；变异 11 杀 11、1 等价）。合回 main 7c33aec。**第十七批目标 7c33aec**，送 reviewer 复审 + tester。
 - reviewer 复审 7c33aec 通过，**第十七批 reviewer 整体通过，目标 7c33aec**（真 zsh：ctrl+c 不留文件、exec 失败不 cd、特殊目录名；直通态原样转发；变异 7 杀 6、1 等价）。等 tester 整套。
 - tester 整套（tester-t91 7de7880，合回 main 4f77fc2）：目标 7c33aec，产品 0 红，测试 0 红；唯一红 t30 Blink（500 ms 一帧读到 0.29–1.04 s，旧二进制 8d37b48 同时段也红，机器负载 12–33，判抖动，与本批无关；安静时 `python3 -m unittest test_t30.Blink` 单跑确认）。本批 131 条全绿（t87 14 / t88 27 / t89 21 / t90 33 / t92 36），t3 / t6 / t62 68 条、t74 / t76–t84 底栏串全绿。整套因 7000 s 超时分两段连跑（约 1195 + 426 条），无重叠。t90 跟改：zsh / bash 输出分开比并断言不同；新增交互 zsh ctrl+c 后 `$TMPDIR` 无残留且目录不变；**macOS mktemp 不认 `$TMPDIR`，旧「无残留」断言是空转**，现在 pane PATH 里放一个认 `$TMPDIR` 的 mktemp 才算数；索引未建完 enter 被吞的抖动用 5 s 补按 enter 修。没测：zsh / bash 之外的 shell、Linux mktemp。**第十七批通过，目标 7c33aec**（含 e2e 4f77fc2），送 dev 安装。
+
+## 第十八批（用户 2026-11-10：RPG 风格头像加进内置）
+
+### T93 内置 10 套 RPG 静态头像（dev）
+- 要做：`~/Pictures/pi-agent-portraits-rpg/avatars/rpg-*.png`（10 张，128×128 无框）各当一套只有 idle 一帧的集，用 `tools/embedsets` 收进 `internal/avatar/sets/<id>/idle/`（原图目录在临时目录里拼成 `<id>/idle/idle.png` 再喂给它，不改用户的 Pictures 目录）。id 沿用文件名：rpg-swordsman、rpg-paladin、rpg-ranger、rpg-cleric、rpg-arcanist、rpg-scholar、rpg-alchemist、rpg-merchant、rpg-rogue、rpg-bard（照 manifest 顺序）。`builtinOrder` 排在 itachi 之后、像素头像之前。其余状态走现有回落到 idle。
+- 不用：带金框版（3:2 裁切会切掉上下框边）、512 原画（载入时最近邻缩小，水彩会出锯齿）。
+- 同步：CREDITS.md 加一节（项目所有者用 Gemini 生成，参考 party-hud 的 CC0 画像，见源目录 README；项目条款同 developer 一组）；README 内置头像段落 25 → 35、补顺序；images_test 里写死的顺序跟改。
+- 为的是：用户在 `a` 头像选择里直接能选到这 10 个角色。
+- 验收：`go test ./...`；`agmux avatars` 列出 30 套图片集 + 5 像素，顺序如上；真 kitty 看板里给一个会话选 rpg-paladin，6×2 格里脸没被裁掉（截图）。
+
+### T94 e2e 跟改（tester）
+- lib.py BUILTIN_ORDER、t49 SETS20 及其他写死 20 / 25 的断言跟改；加一条：10 个 rpg 集各状态都有帧（回落 idle）、`agmux avatars` 顺序。跑受影响的套件。
