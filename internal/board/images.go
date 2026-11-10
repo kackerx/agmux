@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -236,27 +237,34 @@ func uploadImages(img ImageMode, r Runner, sets []*avatar.Set, out io.Writer) (n
 	return note, avatar.Upload(stdout, sets, avatar.ToPassthrough)
 }
 
-// imgUpload is the running board's picture uploads (T99): a set goes to the terminal when a card
-// or the picker first needs it, one set at a time in the background, each only once. The terminal
-// shows nothing in a placeholder cell until its picture is there.
+// imgUpload is the running board's picture uploads (T99), outside tmux only: a set goes to the
+// terminal when a card or the picker first needs it, one set at a time in the background, each only
+// once. The terminal shows nothing in a placeholder cell until its picture is there. (In tmux every
+// set goes at the start: written to the client's tty while tmux draws, a picture is cut into.)
 type imgUpload struct {
-	img  ImageMode
 	out  io.Writer       // the board's stdout, one write at a time
 	req  map[string]bool // the sets asked for already: uploaded, on their way, or failed (not tried again)
 	busy bool
+	gate sync.RWMutex // held for writing while a child owns the terminal (review): no upload write meanwhile
 }
 
 // uploadedMsg: set id is in the terminal (or, with err, is not).
 type uploadedMsg struct {
-	id   string
-	note string
-	err  error
+	id  string
+	err error
 }
 
 // rawOut is the board's stdout for an upload's writes.
-type rawOut struct{ c *cursorOut }
+type rawOut struct {
+	c    *cursorOut
+	gate *sync.RWMutex
+}
 
-func (w rawOut) Write(p []byte) (int, error) { return w.c.rawWrite(p) }
+func (w rawOut) Write(p []byte) (int, error) {
+	w.gate.RLock()
+	defer w.gate.RUnlock()
+	return w.c.rawWrite(p)
+}
 
 // usedSets are the image sets the cards now wear.
 func usedSets(ss []store.Session) []string {
@@ -270,7 +278,7 @@ func usedSets(ss []store.Session) []string {
 }
 
 // uploadNext starts the upload of the set that is wanted most and not in the terminal yet: the
-// one under the picker's cursor, then those the cards wear, then (picker open, outside tmux) all the others.
+// one under the picker's cursor, then those the cards wear, then (picker open) all the others.
 func (m Model) uploadNext() tea.Cmd {
 	u := m.up
 	if u == nil || u.busy {
@@ -279,10 +287,7 @@ func (m Model) uploadNext() tea.Cmd {
 	want := usedSets(m.src.Sessions())
 	if m.mode == pickAvatar {
 		ids := avatar.Listing()
-		want = append([]string{ids[m.pick]}, want...)
-		if os.Getenv("TMUX") == "" { // in tmux, ten MB written to the client's tty while tmux draws gets cut into (T99 measured): only what the cursor lands on
-			want = append(want, ids...)
-		}
+		want = append(append([]string{ids[m.pick]}, want...), ids...)
 	}
 	for _, id := range want {
 		set, ok := avatar.SetByID(id)
@@ -290,25 +295,20 @@ func (m Model) uploadNext() tea.Cmd {
 			continue
 		}
 		u.req[id], u.busy = true, true
-		run, img, out := m.run, u.img, u.out
-		img.Note = "" // the answer is only what an upload had to fall back to
+		run, out := m.run, u.out
 		return func() tea.Msg {
-			note, err := uploadImages(img, run, []*avatar.Set{set}, out)
-			return uploadedMsg{id, note, err}
+			_, err := uploadImages(ImageMode{On: true}, run, []*avatar.Set{set}, out)
+			return uploadedMsg{id, err}
 		}
 	}
 	return nil
 }
 
-// uploaded takes a finished upload: a failure is said once, and a tty that stopped reading is not tried again.
+// uploaded takes a finished upload: a failure is said.
 func (m Model) uploaded(msg uploadedMsg) Model {
 	m.up.busy = false
-	switch {
-	case msg.err != nil:
+	if msg.err != nil {
 		m = m.say(cRed, msg.err.Error())
-	case msg.note != "":
-		m.up.img.TTY = ""
-		m = m.say(cRed, msg.note)
 	}
 	return m
 }

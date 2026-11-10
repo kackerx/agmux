@@ -3,9 +3,12 @@ package board
 import (
 	"bytes"
 	"errors"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/kackerx/agmux/internal/avatar"
 	"github.com/kackerx/agmux/internal/store"
@@ -40,7 +43,7 @@ func step(t *testing.T, m Model) (Model, string, bool) {
 
 func uploadModel(out *bytes.Buffer, ss ...store.Session) Model {
 	m := New(staticSrc(ss), &fakeRunner{})
-	m.up = &imgUpload{img: ImageMode{On: true}, out: out, req: map[string]bool{}}
+	m.up = &imgUpload{out: out, req: map[string]bool{}}
 	return m
 }
 
@@ -108,11 +111,10 @@ func TestOneUploadAtATimeAndNoneWithoutPictures(t *testing.T) {
 	}
 }
 
-func TestUploadFailureIsSaidOnceAndTheSetIsNotRetried(t *testing.T) {
+func TestUploadFailureIsSaidAndTheSetIsNotRetried(t *testing.T) {
 	useThree(t)
 	var out bytes.Buffer
 	m := uploadModel(&out, store.Session{ID: "a", AvatarID: "s1"})
-	m.up.img.TTY = "/dev/ttys001"
 	m.up.busy = true
 	m = m.uploaded(uploadedMsg{id: "s1", err: errors.New("boom")})
 	if !strings.Contains(m.msg, "boom") || m.up.busy {
@@ -122,30 +124,29 @@ func TestUploadFailureIsSaidOnceAndTheSetIsNotRetried(t *testing.T) {
 	if m.uploadNext() != nil {
 		t.Error("a failed set is asked for again")
 	}
-	m = m.uploaded(uploadedMsg{id: "s1", note: "avatars: cannot write to /dev/ttys001"})
-	if m.up.img.TTY != "" || !strings.Contains(m.msg, "cannot write") {
-		t.Errorf("a tty that stopped reading is tried again: TTY %q, msg %q", m.up.img.TTY, m.msg)
-	}
 }
 
-// In tmux the picker sends only the cursor's set (a bulk write to the client's tty is cut into by tmux's drawing).
-func TestPickerInTmuxUploadsOnlyTheCursorSet(t *testing.T) {
-	useThree(t)
-	t.Setenv("TMUX", "/tmp/tmux-1/default,1,0")
-	var out bytes.Buffer
-	m := uploadModel(&out, store.Session{ID: "a", AvatarID: "s1"})
-	m, _, _ = step(t, m)
-	m.mode, m.pick = pickAvatar, 2
-	var got []string
-	for {
-		var id string
-		var ok bool
-		if m, id, ok = step(t, m); !ok {
-			break
-		}
-		got = append(got, id)
+// d hands the terminal to hunk: no upload write goes out until it is back.
+func TestNoUploadWriteWhileReviewHasTheTerminal(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "out")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if strings.Join(got, ",") != "s3" {
-		t.Errorf("picker in tmux uploads %v, want only s3", got)
+	defer f.Close()
+	m := uploadModel(&bytes.Buffer{})
+	out := rawOut{&cursorOut{File: f}, &m.up.gate}
+	_, done := m.review(exec.Command("true"), store.Session{})
+	wrote := make(chan struct{})
+	go func() { out.Write([]byte("x")); close(wrote) }()
+	select {
+	case <-wrote:
+		t.Fatal("an upload wrote while the child had the terminal")
+	case <-time.After(100 * time.Millisecond):
+	}
+	done(nil)
+	select {
+	case <-wrote:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the upload is still held after the child is back")
 	}
 }

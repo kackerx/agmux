@@ -150,25 +150,24 @@ func Run(p *store.Poller, cfg *config.Config, img ImageMode, stay bool) (*Recall
 	m := New(p, realRunner{})
 	m.cfg, m.keymap, m.stay = cfg, cfg.KeyMap(), stay
 	if img.On { // before the screen is taken over: bubbletea must not interleave with the upload
-		used := usedSets(p.Sessions())
-		var sets []*avatar.Set
-		for _, id := range used {
-			set, _ := avatar.SetByID(id)
-			sets = append(sets, set)
+		sets := avatar.Sets
+		if os.Getenv("TMUX") == "" { // outside tmux the rest follows when a card or the picker needs it
+			sets = nil
+			for _, id := range usedSets(p.Sessions()) {
+				set, _ := avatar.SetByID(id)
+				sets = append(sets, set)
+			}
+			m.up = &imgUpload{req: map[string]bool{}}
+			for _, s := range sets {
+				m.up.req[s.ID] = true
+			}
 		}
 		note, err := uploadImages(img, realRunner{}, sets, nil)
 		if err != nil {
 			return nil, err
 		}
-		if img.TTY != "" && note != img.Note { // it fell back to passthrough: the tty is not tried again
-			img.TTY = ""
-		}
 		img.Note = note
 		useImages = true
-		m.up = &imgUpload{img: img, req: map[string]bool{}}
-		for _, id := range used {
-			m.up.req[id] = true
-		}
 	}
 	lines := slices.Clone(avatar.Problems())
 	if img.Note != "" {
@@ -182,7 +181,7 @@ func Run(p *store.Poller, cfg *config.Config, img ImageMode, stay bool) (*Recall
 	}
 	m.curOut = &cursorOut{File: os.Stdout}
 	if m.up != nil {
-		m.up.out = rawOut{m.curOut}
+		m.up.out = rawOut{m.curOut, &m.up.gate}
 	}
 	final, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithOutput(m.curOut)).Run()
 	if err != nil && img.On && os.Getenv("TMUX") == "" { // the upload switched screens: bubbletea may not have switched back
@@ -991,7 +990,13 @@ func (m Model) review(c *exec.Cmd, s store.Session) (*exec.Cmd, tea.ExecCallback
 	c.Stdout = os.Stdout // left nil, bubbletea gives it the program's output: cursorOut is not a file, so the child would get a pipe
 	var buf bytes.Buffer
 	c.Stderr = io.MultiWriter(os.Stderr, &buf)
+	if m.up != nil { // a picture upload in the background must not write into the child's screen
+		m.up.gate.Lock()
+	}
 	return c, func(err error) tea.Msg {
+		if m.up != nil {
+			m.up.gate.Unlock()
+		}
 		if err != nil {
 			if last := lastLine(buf.String()); last != "" {
 				err = errors.New("review: " + last)
