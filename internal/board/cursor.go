@@ -25,6 +25,7 @@ import (
 // output, and as a pipe it is no terminal (see Model.review).
 type cursorOut struct {
 	*os.File
+	wmu sync.Mutex // one write at a time to the file: a picture upload's sequence (rawWrite) must not land inside a frame. os.File serializes writes itself, but Go does not document that, so this does not lean on it
 	mu  sync.Mutex
 	pos []byte // the cursor-position sequence to put after a write; nil: leave the cursor where it is
 }
@@ -44,6 +45,8 @@ func (c *cursorOut) Write(p []byte) (int, error) {
 	c.mu.Lock()
 	pos := c.pos
 	c.mu.Unlock()
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
 	if pos == nil {
 		return c.File.Write(p)
 	}
@@ -106,6 +109,7 @@ func (m Model) wantCursor() bool {
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	tm, cmd := m.update(msg)
 	nm := tm.(Model)
+	cmd = tea.Batch(cmd, nm.uploadNext()) // T99: a set a card or the picker needs and that is not in the terminal yet
 	if want := nm.wantCursor(); want != nm.curOn {
 		nm.curOn = want
 		show := tea.HideCursor
@@ -115,4 +119,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = tea.Batch(cmd, show)
 	}
 	return nm, cmd
+}
+
+// rawWrite writes p to the file between two writes of the board's, without the cursor position.
+func (c *cursorOut) rawWrite(p []byte) (int, error) {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	return c.File.Write(p)
 }

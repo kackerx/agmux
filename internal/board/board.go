@@ -116,6 +116,7 @@ type Model struct {
 	top       int        // lines scrolled off the top of the cards while scrolled; the focus leaving the view ends it
 
 	attached *attachedSrc // the panes opened for background sessions; src with them laid over it
+	up       *imgUpload   // pictures still to send to the terminal while the board runs (nil: none, as in the tests)
 	curOut   *cursorOut   // where the terminal cursor is put (nil: nowhere, as in the tests)
 	curOn    bool         // the terminal cursor is shown
 
@@ -135,7 +136,7 @@ func New(src Source, run Runner) Model {
 }
 
 // Run polls p in the background and runs the board until the user quits. img is DetectImages's
-// answer: when it says pictures, they are uploaded first.
+// answer: when it says pictures, the sets the cards wear are uploaded first, the others when they are needed.
 func Run(p *store.Poller, cfg *config.Config, img ImageMode, stay bool) (*RecallResult, error) {
 	var stayNote string
 	if stay && os.Getenv("TMUX") == "" {
@@ -149,7 +150,9 @@ func Run(p *store.Poller, cfg *config.Config, img ImageMode, stay bool) (*Recall
 	m := New(p, realRunner{})
 	m.cfg, m.keymap, m.stay = cfg, cfg.KeyMap(), stay
 	if img.On { // before the screen is taken over: bubbletea must not interleave with the upload
-		note, err := uploadImages(img, realRunner{})
+		sets, up := startUpload(os.Getenv("TMUX") != "", p.Sessions()) // outside tmux the rest follows when a card or the picker needs it
+		m.up = up
+		note, err := uploadImages(img, realRunner{}, sets, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -167,6 +170,9 @@ func Run(p *store.Poller, cfg *config.Config, img ImageMode, stay bool) (*Recall
 		m = m.say(cRed, strings.Join(lines, "; "))
 	}
 	m.curOut = &cursorOut{File: os.Stdout}
+	if m.up != nil {
+		m.up.out = rawOut{m.curOut, &m.up.gate}
+	}
 	final, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithOutput(m.curOut)).Run()
 	if err != nil && img.On && os.Getenv("TMUX") == "" { // the upload switched screens: bubbletea may not have switched back
 		io.WriteString(os.Stdout, "\x1b[?1049l")
@@ -246,6 +252,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			popup = m.askPopup()
 		}
 		return m, tea.Batch(nextFrame(), cmd, popup)
+	case uploadedMsg:
+		m = m.uploaded(msg)
 	case popupMsg:
 		if stayFooter != msg.yes {
 			stayFooter = msg.yes
@@ -972,14 +980,14 @@ func (m Model) review(c *exec.Cmd, s store.Session) (*exec.Cmd, tea.ExecCallback
 	c.Stdout = os.Stdout // left nil, bubbletea gives it the program's output: cursorOut is not a file, so the child would get a pipe
 	var buf bytes.Buffer
 	c.Stderr = io.MultiWriter(os.Stderr, &buf)
-	return c, func(err error) tea.Msg {
+	return c, m.up.handOver(func(err error) tea.Msg { // a picture upload in the background must not write into the child's screen
 		if err != nil {
 			if last := lastLine(buf.String()); last != "" {
 				err = errors.New("review: " + last)
 			}
 		}
 		return doneMsg{ok: i18n.T("msg.review_done", s.Name), err: err, retrack: true}
-	}
+	})
 }
 
 func lastLine(s string) string {

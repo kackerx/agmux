@@ -46,6 +46,7 @@ type recallModel struct {
 
 	embedded bool        // inside the board: leaving, resuming and jumping are the board's to do (leave, pick)
 	leave    bool        // embedded: the user is done, back to the board
+	up       *imgUpload  // embedded: the board's picture uploads, stopped while the editor has the terminal (nil: none)
 	pick     *recallPick // embedded: what enter chose, for the board to act on
 
 	query    string
@@ -673,7 +674,9 @@ func (m recallModel) open() (tea.Model, tea.Cmd) {
 	if !ok {
 		return m, nil
 	}
-	return m, tea.ExecProcess(editorCmd(m.editor(), r.Path), func(err error) tea.Msg { return recallEditedMsg{err} })
+	return m, tea.ExecProcess(editorCmd(m.editor(), r.Path), m.up.handOver(func(err error) tea.Msg { // no upload write into the editor's screen
+		return recallEditedMsg{err}
+	}))
 }
 
 // editorCmd is the editor (a command line: it may have arguments) on the file, whatever the file's name has in it.

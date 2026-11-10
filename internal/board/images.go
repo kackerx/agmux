@@ -5,10 +5,14 @@ import (
 	"hash/fnv"
 	"io"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
+
+	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/kackerx/agmux/internal/avatar"
 	"github.com/kackerx/agmux/internal/config"
@@ -203,19 +207,25 @@ var outQueue = func(fd int) (int, error) {
 
 func (w ttyWriter) Close() error { return syscall.Close(w.fd) }
 
-// uploadImages sends the pictures where the terminal that stores them can be reached: to the tty of
+// uploadImages sends sets' pictures where the terminal that stores them can be reached: to the tty of
 // the tmux client in the real terminal, or, if that cannot be opened or written, through tmux's
 // passthrough (one tmux layer, an attached client and allow-passthrough on); outside tmux to
 // stdout. note is img.Note, or what to say instead when it fell back.
-func uploadImages(img ImageMode, r Runner) (note string, err error) {
+// out nil is the start, before the screen is taken over: stdout itself (outside tmux, on the alternate
+// screen). Otherwise it is the running board's own stdout, where each write must keep out of a frame's way.
+func uploadImages(img ImageMode, r Runner, sets []*avatar.Set, out io.Writer) (note string, err error) {
+	stdout, via := io.Writer(os.Stdout), avatar.ToTerminal
+	if out != nil {
+		stdout, via = out, avatar.ToScreen
+	}
 	if os.Getenv("TMUX") == "" {
-		return img.Note, avatar.Upload(os.Stdout, avatar.Sets, avatar.ToTerminal)
+		return img.Note, avatar.Upload(stdout, sets, via)
 	}
 	note = img.Note
 	if img.TTY != "" {
 		f, oerr := openTTY(img.TTY)
 		if oerr == nil {
-			oerr = avatar.Upload(f, avatar.Sets, avatar.ToTTY)
+			oerr = avatar.Upload(f, sets, avatar.ToTTY)
 			f.Close()
 			r.Tmux("refresh-client", "-t", img.Client) // if tmux's own drawing was cut into, it draws the screen again
 			if oerr == nil {
@@ -224,5 +234,122 @@ func uploadImages(img ImageMode, r Runner) (note string, err error) {
 		}
 		note = fmt.Sprintf("avatars: cannot write to %s (%v); using tmux passthrough, which needs allow-passthrough on", img.TTY, oerr)
 	}
-	return note, avatar.Upload(os.Stdout, avatar.Sets, avatar.ToPassthrough)
+	return note, avatar.Upload(stdout, sets, avatar.ToPassthrough)
+}
+
+// imgUpload is the running board's picture uploads (T99), outside tmux only: a set goes to the
+// terminal when a card or the picker first needs it, one set at a time in the background, each only
+// once. The terminal shows nothing in a placeholder cell until its picture is there. (In tmux every
+// set goes at the start: written to the client's tty while tmux draws, a picture is cut into.)
+type imgUpload struct {
+	out  io.Writer       // the board's stdout, one write at a time
+	req  map[string]bool // the sets asked for already: uploaded, on their way, or failed (not tried again)
+	busy bool
+	gate sync.RWMutex // held for writing while a child owns the terminal (see handOver): no upload write meanwhile
+	mu   sync.Mutex   // guards held
+	held int          // children that own the terminal now (a second d can come before the first one's callback)
+}
+
+// handOver stops the upload's writes until done runs: call it as a child that owns the terminal
+// (ExecProcess) is made, and give the callback it returns to ExecProcess. The first hand-over locks
+// gate, the last callback unlocks it, so two children at once (dd) neither lock the event loop up
+// nor let a write in between. A nil u (no uploads) gives done back.
+func (u *imgUpload) handOver(done tea.ExecCallback) tea.ExecCallback {
+	if u == nil {
+		return done
+	}
+	u.mu.Lock()
+	if u.held++; u.held == 1 {
+		u.gate.Lock()
+	}
+	u.mu.Unlock()
+	return func(err error) tea.Msg {
+		u.mu.Lock()
+		if u.held--; u.held == 0 {
+			u.gate.Unlock()
+		}
+		u.mu.Unlock()
+		return done(err)
+	}
+}
+
+// uploadedMsg: set id is in the terminal (or, with err, is not).
+type uploadedMsg struct {
+	id  string
+	err error
+}
+
+// rawOut is the board's stdout for an upload's writes.
+type rawOut struct {
+	c    *cursorOut
+	gate *sync.RWMutex
+}
+
+func (w rawOut) Write(p []byte) (int, error) {
+	w.gate.RLock()
+	defer w.gate.RUnlock()
+	return w.c.rawWrite(p)
+}
+
+// startUpload is what the board sends before it takes the screen over, and the uploader for after:
+// in tmux every set and no uploader; outside, only the sets the cards wear, marked as asked for.
+func startUpload(inTmux bool, ss []store.Session) ([]*avatar.Set, *imgUpload) {
+	if inTmux {
+		return avatar.Sets, nil
+	}
+	var sets []*avatar.Set
+	up := &imgUpload{req: map[string]bool{}}
+	for _, id := range usedSets(ss) {
+		set, _ := avatar.SetByID(id)
+		sets = append(sets, set)
+		up.req[id] = true
+	}
+	return sets, up
+}
+
+// usedSets are the image sets the cards now wear.
+func usedSets(ss []store.Session) []string {
+	var ids []string
+	for _, s := range ss {
+		if isSet(s.AvatarID) && !slices.Contains(ids, s.AvatarID) {
+			ids = append(ids, s.AvatarID)
+		}
+	}
+	return ids
+}
+
+// uploadNext starts the upload of the set that is wanted most and not in the terminal yet: the
+// one under the picker's cursor, then those the cards wear, then (picker open) all the others.
+func (m Model) uploadNext() tea.Cmd {
+	u := m.up
+	if u == nil || u.busy {
+		return nil
+	}
+	want := usedSets(m.src.Sessions())
+	if m.mode == pickAvatar {
+		ids := avatar.Listing()
+		want = append(append([]string{ids[m.pick]}, want...), ids...)
+	}
+	for _, id := range want {
+		set, ok := avatar.SetByID(id)
+		if !ok || u.req[id] {
+			continue
+		}
+		u.req[id], u.busy = true, true
+		run, out := m.run, u.out
+		return func() tea.Msg {
+			_, err := uploadImages(ImageMode{On: true}, run, []*avatar.Set{set}, out)
+			return uploadedMsg{id, err}
+		}
+	}
+	return nil
+}
+
+// uploaded takes a finished upload: a failure is said.
+func (m Model) uploaded(msg uploadedMsg) Model {
+	m.up.busy = false
+	if msg.err != nil {
+		m = m.say(cRed, msg.err.Error())
+	}
+	return m
 }

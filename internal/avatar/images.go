@@ -345,6 +345,10 @@ const (
 	// ToTTY: w is the tty of the tmux client in the real terminal: bare sequences, no tmux in
 	// the way (so no passthrough, nesting or attached-client conditions).
 	ToTTY
+	// ToScreen: w is the stdout of a board that is already running on the alternate screen (outside
+	// tmux): bare sequences, no screen switch. The caller keeps the board's own drawing out of the
+	// way of each write.
+	ToScreen
 )
 
 // Upload sends every frame of sets to the terminal as a virtual placement of Width × Height/2 cells
