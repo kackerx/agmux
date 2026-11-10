@@ -24,9 +24,9 @@ The pictures of the first group are MIT-licensed, and each was checked in its so
 - The characters belong to Masashi Kishimoto and Shueisha (the anime to Pierrot and TV Tokyo). These pictures are unofficial fan art: they have nothing to do with the rights holders and are not endorsed by them, and the project's terms give no rights in these characters to anyone.
 - Used and changed: as above.
 
-## rpg-swordsman, rpg-paladin, rpg-ranger, rpg-cleric, rpg-arcanist, rpg-scholar, rpg-alchemist, rpg-merchant, rpg-rogue, rpg-bard
+## rpg-sister, rpg-swordsman, rpg-paladin, rpg-ranger, rpg-cleric, rpg-arcanist, rpg-scholar, rpg-alchemist, rpg-merchant, rpg-rogue, rpg-bard
 
-- Source: made for this project with Gemini (`google/gemini-3.1-flash-image`) by the project owner, using four CC0 1.0 class portraits of https://github.com/mangow314/party-hud as visual reference. The pictures are new; the upstream art is only the reference, and its author did not make or endorse them.
+- Source: made for this project by the project owner, in the pi-agent-portrait format (one 6 × 5 sheet of 30 frames per character, cut into one directory per state; the source's README notes the per-frame fixes). The sheets come from an image model (`google/gemini-3.1-flash-image` through OpenRouter, per the source's `source-manifest.json`), with four CC0 1.0 class portraits of https://github.com/mangow314/party-hud as visual reference. The pictures are new; the upstream art is only the reference, and its author did not make or endorse them.
 - License: the project's own, as for developer and the others of that group.
-- Used: one picture per set, the 128 × 128 frameless avatar, as `idle/idle.png`; there is no animation, and every state shows it. The gold-framed versions and the 512 × 512 originals are not used.
-- Changes: cut to the centered 3:2 part (126 × 84) by `tools/embedsets`.
+- Used: the idle, think, read, write, tool, hi and success directories, two frames each, without the alternate takes; the other states the source has are not used. The gold-framed versions, the GIFs and the 512 × 512 originals are not used.
+- Changes: each frame cut to its centered 3:2 part (126 × 84 from 128 × 128) by `tools/embedsets`.

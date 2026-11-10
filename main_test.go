@@ -47,7 +47,7 @@ func TestAvatarsOutput(t *testing.T) {
 	var out, errs bytes.Buffer
 	avatars(&out, &errs)
 	lines := strings.Split(out.String(), "\n")
-	// the thirty built-in sets, with the frames of each state that are not alternate takes (_v2…)
+	// the thirty-one built-in sets, with the frames of each state that are not alternate takes (_v2…)
 	want := []string{
 		"aza_choi  builtin  idle 2 · think 2 · read 4 · write 4 · tool 4 · hi 4 · success 0",
 		"cipher  builtin  idle 2 · think 2 · read 2 · write 2 · tool 2 · hi 2 · success 0",
@@ -63,8 +63,8 @@ func TestAvatarsOutput(t *testing.T) {
 	for _, id := range []string{"developer", "researcher", "operator", "tester", "designer", "naruto", "sasuke", "sakura", "kakashi", "itachi"} {
 		want = append(want, id+"  builtin  idle 2 · think 2 · read 2 · write 2 · tool 2 · hi 2 · success 2")
 	}
-	for _, id := range []string{"rpg-swordsman", "rpg-paladin", "rpg-ranger", "rpg-cleric", "rpg-arcanist", "rpg-scholar", "rpg-alchemist", "rpg-merchant", "rpg-rogue", "rpg-bard"} {
-		want = append(want, id+"  builtin  idle 1 · think 0 · read 0 · write 0 · tool 0 · hi 0 · success 0") // one picture, shown for every state
+	for _, id := range []string{"rpg-sister", "rpg-swordsman", "rpg-paladin", "rpg-ranger", "rpg-cleric", "rpg-arcanist", "rpg-scholar", "rpg-alchemist", "rpg-merchant", "rpg-rogue", "rpg-bard"} {
+		want = append(want, id+"  builtin  idle 2 · think 2 · read 2 · write 2 · tool 2 · hi 2 · success 2")
 	}
 	want = append(want,
 		"bot-01  user  idle 1 · think 0 · read 0 · write 0 · tool 0 · hi 0 · success 0",
