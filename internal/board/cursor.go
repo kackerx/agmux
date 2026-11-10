@@ -25,7 +25,7 @@ import (
 // output, and as a pipe it is no terminal (see Model.review).
 type cursorOut struct {
 	*os.File
-	wmu sync.Mutex // one write at a time to the file: a picture upload's sequence (rawWrite) must not land inside a frame
+	wmu sync.Mutex // one write at a time to the file: a picture upload's sequence (rawWrite) must not land inside a frame. os.File serializes writes itself, but Go does not document that, so this does not lean on it
 	mu  sync.Mutex
 	pos []byte // the cursor-position sequence to put after a write; nil: leave the cursor where it is
 }

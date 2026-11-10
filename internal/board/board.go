@@ -150,18 +150,8 @@ func Run(p *store.Poller, cfg *config.Config, img ImageMode, stay bool) (*Recall
 	m := New(p, realRunner{})
 	m.cfg, m.keymap, m.stay = cfg, cfg.KeyMap(), stay
 	if img.On { // before the screen is taken over: bubbletea must not interleave with the upload
-		sets := avatar.Sets
-		if os.Getenv("TMUX") == "" { // outside tmux the rest follows when a card or the picker needs it
-			sets = nil
-			for _, id := range usedSets(p.Sessions()) {
-				set, _ := avatar.SetByID(id)
-				sets = append(sets, set)
-			}
-			m.up = &imgUpload{req: map[string]bool{}}
-			for _, s := range sets {
-				m.up.req[s.ID] = true
-			}
-		}
+		sets, up := startUpload(os.Getenv("TMUX") != "", p.Sessions()) // outside tmux the rest follows when a card or the picker needs it
+		m.up = up
 		note, err := uploadImages(img, realRunner{}, sets, nil)
 		if err != nil {
 			return nil, err
@@ -990,20 +980,14 @@ func (m Model) review(c *exec.Cmd, s store.Session) (*exec.Cmd, tea.ExecCallback
 	c.Stdout = os.Stdout // left nil, bubbletea gives it the program's output: cursorOut is not a file, so the child would get a pipe
 	var buf bytes.Buffer
 	c.Stderr = io.MultiWriter(os.Stderr, &buf)
-	if m.up != nil { // a picture upload in the background must not write into the child's screen
-		m.up.gate.Lock()
-	}
-	return c, func(err error) tea.Msg {
-		if m.up != nil {
-			m.up.gate.Unlock()
-		}
+	return c, m.up.handOver(func(err error) tea.Msg { // a picture upload in the background must not write into the child's screen
 		if err != nil {
 			if last := lastLine(buf.String()); last != "" {
 				err = errors.New("review: " + last)
 			}
 		}
 		return doneMsg{ok: i18n.T("msg.review_done", s.Name), err: err, retrack: true}
-	}
+	})
 }
 
 func lastLine(s string) string {

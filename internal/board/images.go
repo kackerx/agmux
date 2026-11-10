@@ -245,7 +245,32 @@ type imgUpload struct {
 	out  io.Writer       // the board's stdout, one write at a time
 	req  map[string]bool // the sets asked for already: uploaded, on their way, or failed (not tried again)
 	busy bool
-	gate sync.RWMutex // held for writing while a child owns the terminal (review): no upload write meanwhile
+	gate sync.RWMutex // held for writing while a child owns the terminal (see handOver): no upload write meanwhile
+	mu   sync.Mutex   // guards held
+	held int          // children that own the terminal now (a second d can come before the first one's callback)
+}
+
+// handOver stops the upload's writes until done runs: call it as a child that owns the terminal
+// (ExecProcess) is made, and give the callback it returns to ExecProcess. The first hand-over locks
+// gate, the last callback unlocks it, so two children at once (dd) neither lock the event loop up
+// nor let a write in between. A nil u (no uploads) gives done back.
+func (u *imgUpload) handOver(done tea.ExecCallback) tea.ExecCallback {
+	if u == nil {
+		return done
+	}
+	u.mu.Lock()
+	if u.held++; u.held == 1 {
+		u.gate.Lock()
+	}
+	u.mu.Unlock()
+	return func(err error) tea.Msg {
+		u.mu.Lock()
+		if u.held--; u.held == 0 {
+			u.gate.Unlock()
+		}
+		u.mu.Unlock()
+		return done(err)
+	}
 }
 
 // uploadedMsg: set id is in the terminal (or, with err, is not).
@@ -264,6 +289,22 @@ func (w rawOut) Write(p []byte) (int, error) {
 	w.gate.RLock()
 	defer w.gate.RUnlock()
 	return w.c.rawWrite(p)
+}
+
+// startUpload is what the board sends before it takes the screen over, and the uploader for after:
+// in tmux every set and no uploader; outside, only the sets the cards wear, marked as asked for.
+func startUpload(inTmux bool, ss []store.Session) ([]*avatar.Set, *imgUpload) {
+	if inTmux {
+		return avatar.Sets, nil
+	}
+	var sets []*avatar.Set
+	up := &imgUpload{req: map[string]bool{}}
+	for _, id := range usedSets(ss) {
+		set, _ := avatar.SetByID(id)
+		sets = append(sets, set)
+		up.req[id] = true
+	}
+	return sets, up
 }
 
 // usedSets are the image sets the cards now wear.

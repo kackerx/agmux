@@ -42,7 +42,7 @@ func (m Model) openRecall() (tea.Model, tea.Cmd) {
 	}
 	cwd, _ := os.Getwd()
 	rm := newRecallModel(m.rx.ix, m.cfg, m.src.Sessions(), m.rx.ix.ProjectOf(cwd), "")
-	rm.embedded, rm.w, rm.h, rm.building = true, m.w, m.h, m.resuming
+	rm.embedded, rm.w, rm.h, rm.building, rm.up = true, m.w, m.h, m.resuming, m.up
 	m.rc = &rm
 	return m, rm.Init()
 }
