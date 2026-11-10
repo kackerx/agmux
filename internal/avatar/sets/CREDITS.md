@@ -1,6 +1,6 @@
 # Built-in image sets: sources and licenses
 
-The pictures of the first group are MIT-licensed, and each was checked in its source repository. The second and third groups were made for this project and come under the project's own terms (see their notes).
+The pictures of the first group are MIT-licensed, and each was checked in its source repository. The other groups were made for this project and come under the project's own terms (see their notes).
 
 ## aza_choi, cipher, default, forge, moss, nova, oana, quill, red, sprocket
 
@@ -23,3 +23,10 @@ The pictures of the first group are MIT-licensed, and each was checked in its so
 - Source: made for this project with GPT in the pi-agent-portrait format, by the project owner.
 - The characters belong to Masashi Kishimoto and Shueisha (the anime to Pierrot and TV Tokyo). These pictures are unofficial fan art: they have nothing to do with the rights holders and are not endorsed by them, and the project's terms give no rights in these characters to anyone.
 - Used and changed: as above.
+
+## rpg-swordsman, rpg-paladin, rpg-ranger, rpg-cleric, rpg-arcanist, rpg-scholar, rpg-alchemist, rpg-merchant, rpg-rogue, rpg-bard
+
+- Source: made for this project with Gemini (`google/gemini-3.1-flash-image`) by the project owner, using four CC0 1.0 class portraits of https://github.com/mangow314/party-hud as visual reference. The pictures are new; the upstream art is only the reference, and its author did not make or endorse them.
+- License: the project's own, as for developer and the others of that group.
+- Used: one picture per set, the 128 × 128 frameless avatar, as `idle/idle.png`; there is no animation, and every state shows it. The gold-framed versions and the 512 × 512 originals are not used.
+- Changes: cut to the centered 3:2 part (126 × 84) by `tools/embedsets`.
