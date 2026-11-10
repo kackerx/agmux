@@ -708,3 +708,4 @@
 
 ### T94 e2e 跟改（tester）
 - lib.py BUILTIN_ORDER、t49 SETS20 及其他写死 20 / 25 的断言跟改；加一条：10 个 rpg 集各状态都有帧（回落 idle）、`agmux avatars` 顺序。跑受影响的套件。
+- dev 交付（worktree-agmux-dev-t93 6f8e6aa，合回 main 51073f4）：10 套各 1 帧 126×84；go test / make check 绿；真 kitty 截图 rpg-paladin 脸在，头顶白发被 3:2 裁一点。单测对 rpg- 前缀免「每状态有帧」（用处回落 idle）。**默认 hash 池 20 → 30 套，没绑头像的旧会话头像会变**（照准：用户说「加到默认里」）。受影响 e2e 清单交 tester。**第十八批目标 51073f4**。

@@ -163,11 +163,12 @@ func LoadSetsFrom(builtinFS, user fs.FS) {
 }
 
 // builtinOrder is the order the built-in sets come in the picker (and so everywhere): pi-agent-portrait's
-// characters, the five roles, the five Naruto ones. A set not listed goes after them, by name.
+// characters, the five roles, the five Naruto ones, the ten static RPG ones. A set not listed goes after them, by name.
 var builtinOrder = []string{
 	"aza_choi", "cipher", "default", "forge", "moss", "nova", "oana", "quill", "red", "sprocket",
 	"developer", "researcher", "operator", "tester", "designer",
 	"naruto", "sasuke", "sakura", "kakashi", "itachi",
+	"rpg-swordsman", "rpg-paladin", "rpg-ranger", "rpg-cleric", "rpg-arcanist", "rpg-scholar", "rpg-alchemist", "rpg-merchant", "rpg-rogue", "rpg-bard",
 }
 
 func builtinRank(id string) int {
