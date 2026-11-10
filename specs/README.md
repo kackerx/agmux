@@ -49,3 +49,4 @@ type Session struct {
 - 角色：orchestrator（本文档的维护者）、agmux-dev、code-reviewer、agmux-tester。一批工作先审查再测试，测试结论附证据才算通过。
 - orchestrator 只按路径提交 specs/ 和自己的 memory，绝不 `git commit -a`（dev 在同一工作树上干活）。
 - 任务状态写在各里程碑的 tasks.md 里，spec 问题的答复写回对应条目，同一件事只留一种说法。
+- 内置头像出图规则：[avatar-art.md](avatar-art.md)
