@@ -764,3 +764,4 @@
 - reviewer（6be0f52）不通过：必改 1 连按 d 时 review() 在事件循环上二次 Lock 自锁（探针 dd 10/10 卡死）→ 计数式加锁、与回调一一配对，补单测；2 busy 判断无测试能杀（M4）→ 补两集单测；3 触发接线无测试（M9 去掉 Update 里 uploadNext、M11 去掉启动集标记都活）→ 抽出选启动集的小函数两种情况各测，补走 Update 的单测。建议：a recall 的 e 也拿同一把计数锁（采纳）；b wmu / rawWrite 与 os.File 内部写锁重复（保留，注释写明只是不依赖 Go 未写进文档的行为）；c 选择框关掉就停补传（采纳实现，design 已改措辞）。退 dev。
 - dev 交付（worktree-agmux-dev-t101 c3a1aff，合回 main）：7 套 98 张 192×128，删 4 套；27 套 / 32 个；go test / make check 绿；e2e 只跟改到 py_compile。不走 tester，直接装。
 - 用户 2026-11-10 验收 7 个 RPG v4：「可以先这样」。出图规则记进 specs/avatar-art.md；待办：火影一组按同一比例重做。
+- dev 1d5a5cc（T99 退回修完，在 worktree-agmux-dev-t97）：handOver 计数式加锁，d 和 recall 的 e 共用；补两集单测、startUpload 抽出 tmux 里 / 外各测、走 Update 的触发单测；reviewer 三个探针全过（dd 0/10 卡死）；wmu 注释写明。送 reviewer 复审。
