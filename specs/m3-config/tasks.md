@@ -723,3 +723,4 @@
 ### T96 e2e 跟改（tester）
 - t94 从「只有 idle、其余 0、回落不闪」改成「七状态各 2 帧」；BUILTIN_ORDER 加 rpg-sister；写死 31 / 36 处（大多已改成按 LISTING 派生）；t49 帧数 291 → 141 + 10×7×2 + 11×7×2。跑受影响套件。
 - dev 交付（worktree-agmux-dev-t93 42b5bd0，合回 main 8cb1245）：11 套各 14 帧共 154；go test / make check 绿；agmux avatars 每个 rpg 行七状态都是 2；真 kitty 截图 rpg-sister working 卡显示 tool 帧、idle 卡显示 idle 帧，脸都在。来源 README 和 source-manifest 写的模型是 Gemini（google/gemini-3.1-flash-image），CREDITS 照来源写 Gemini。**第十九批目标 8cb1245**。
+- tester（tester-t96 c2e9fb9，合回 main）：目标 8cb1245 产品 0 红；t94 重写 8 条，跟改 t49 / t52 / lib / t28；测试自错两处已修（t52 末行不满 5 格、t38 慢读者上传 4.7→8.9 MB 超自身 90 s 等待，delay 0.01→0.004）；受影响 241 条，并行负载红约 15 条单跑全绿。**观察：内置帧 435、上传约 9 MB，快读者也要 6–7 s（第十批时 1.08 MB / 0.67 s）**——备忘：只传用到的集。**第十九批通过，目标 8cb1245**。
