@@ -111,7 +111,7 @@ class Short(Base):
     def test_three_digit_counts_fit_the_border(self):
         for k in range(120): write_avatar_set(self.cfg, f"s{k:03d}", {"idle": 1})
         t = self.board(tmux=False, w=80, h=24, loose=True); t.keys("j"); time.sleep(0.3); ov = self.open(t); to_start(t, 160); ov = overlay(t.snap()); up, down = edges(t.snap(), ov)
-        self.assertEqual((up, down), (None, 145 - 5 * ov["shown"])); self.assertGreaterEqual(down, 100); self.assertEqual(ov["box"][2], 52)
+        self.assertEqual((up, down), (None, N + 120 - 5 * ov["shown"])); self.assertGreaterEqual(down, 100); self.assertEqual(ov["box"][2], 52)
 
     def test_enter_binds_the_set_under_the_cursor_after_scrolling(self):
         for target in (17, 24, 34):
