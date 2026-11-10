@@ -243,14 +243,14 @@ func TestBuiltinSet(t *testing.T) {
 	t.Cleanup(func() { Sets, problems = nil, nil })
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // no user sets
 	LoadSets()
-	if len(Sets) != 30 || len(Sprites) != 5 { // 35 built-in avatars: 30 characters and 5 pixel sprites
-		t.Errorf("%d built-in sets and %d sprites, want 30 and 5", len(Sets), len(Sprites))
+	if len(Sets) != 31 || len(Sprites) != 5 { // 36 built-in avatars: 31 characters and 5 pixel sprites
+		t.Errorf("%d built-in sets and %d sprites, want 31 and 5", len(Sets), len(Sprites))
 	}
 	var ids []string
 	for _, s := range Sets {
 		ids = append(ids, s.ID)
 		for _, st := range []string{"idle", "think", "read", "write", "tool", "hi"} { // success: four of them have none, and show idle
-			if len(s.Frames[st]) == 0 && !strings.HasPrefix(s.ID, "rpg-") { // the RPG sets are one idle picture, shown for every state
+			if len(s.Frames[st]) == 0 {
 				t.Errorf("%s has no %s frames", s.ID, st)
 			}
 		}
@@ -258,7 +258,7 @@ func TestBuiltinSet(t *testing.T) {
 			t.Errorf("%s has %d frames: alternate takes (_v2) are not frames", s.ID, n)
 		}
 	}
-	if got := strings.Join(ids, " "); got != "aza_choi cipher default forge moss nova oana quill red sprocket developer researcher operator tester designer naruto sasuke sakura kakashi itachi rpg-swordsman rpg-paladin rpg-ranger rpg-cleric rpg-arcanist rpg-scholar rpg-alchemist rpg-merchant rpg-rogue rpg-bard" {
+	if got := strings.Join(ids, " "); got != "aza_choi cipher default forge moss nova oana quill red sprocket developer researcher operator tester designer naruto sasuke sakura kakashi itachi rpg-sister rpg-swordsman rpg-paladin rpg-ranger rpg-cleric rpg-arcanist rpg-scholar rpg-alchemist rpg-merchant rpg-rogue rpg-bard" {
 		t.Errorf("built-in sets: %s", got)
 	}
 	s, ok := SetByID("aza_choi")
@@ -293,7 +293,7 @@ func TestBuiltinSetsArePrecropped(t *testing.T) {
 			t.Fatalf("no built-in set %s", id)
 		}
 		for _, st := range States {
-			if len(s.Frames[st]) == 0 && !strings.HasPrefix(id, "rpg-") { // idle only
+			if len(s.Frames[st]) == 0 {
 				t.Errorf("%s has no %s frames", id, st)
 			}
 			for i, f := range s.Frames[st] {
@@ -309,16 +309,16 @@ func TestBuiltinSetsArePrecropped(t *testing.T) {
 	}
 }
 
-// The picker lists the 30 sets in builtinOrder and the pixel sprites after them.
+// The picker lists the 31 sets in builtinOrder and the pixel sprites after them.
 func TestBuiltinListingOrder(t *testing.T) {
 	t.Cleanup(func() { Sets, problems = nil, nil })
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	LoadSets()
 	got := Listing()
-	if len(got) != 35 || !slices.Equal(got[:30], builtinOrder) {
+	if len(got) != 36 || !slices.Equal(got[:31], builtinOrder) {
 		t.Errorf("listing: %v", got)
 	}
-	for _, id := range got[30:] {
+	for _, id := range got[31:] {
 		if _, isSet := SetByID(id); isSet {
 			t.Errorf("%s: a sprite is expected after the sets", id)
 		}
@@ -334,8 +334,8 @@ func TestUserSetReplacesBuiltin(t *testing.T) {
 		t.Fatal(err)
 	}
 	LoadSets()
-	if n := len(Sets); n != 31 || Sets[0].ID != "aza_choi" || Sets[0].Source != "user" || !bytes.Equal(Sets[0].Frames["idle"][0], pngOf("mine")) || Sets[1].ID != "cipher" || Sets[1].Source != "builtin" || Sets[n-1].ID != "zed" {
-		t.Errorf("sets (want the 30 built-in ones, aza_choi replaced, then zed): %d %+v", n, Sets[0])
+	if n := len(Sets); n != 32 || Sets[0].ID != "aza_choi" || Sets[0].Source != "user" || !bytes.Equal(Sets[0].Frames["idle"][0], pngOf("mine")) || Sets[1].ID != "cipher" || Sets[1].Source != "builtin" || Sets[n-1].ID != "zed" {
+		t.Errorf("sets (want the 31 built-in ones, aza_choi replaced, then zed): %d %+v", n, Sets[0])
 	}
 }
 
