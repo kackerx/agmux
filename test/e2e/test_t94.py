@@ -1,14 +1,15 @@
 """T94 / T96 the eleven rpg image sets in the built-in list: rpg-sister, then rpg-swordsman / paladin / ranger / cleric / arcanist / scholar / alchemist / merchant / rogue / bard, after itachi and before the pixel sprites.
-T93 made them ten static one-frame sets; T95 replaced them with seven states x 2 frames each (and added rpg-sister). `agmux avatars` lists 31 sets then the 5 sprites, every rpg line is `idle 2 · think 2 · ... · success 2`; a session
+T93 made them ten static one-frame sets; T95 replaced them with seven states x 2 frames each (and added rpg-sister); T97 with the uniform-framing 192x128 frames of ~/Pictures/pi-agent-portraits-rpg-uniform/agmux (same ids, order, counts). `agmux avatars` lists 31 sets then the 5 sprites, every rpg line is `idle 2 · think 2 · ... · success 2`; a session
 bound to one of them shows the frames of its own state (cycling, the idle blink); a user set of the same id replaces it in place.
-The order and the counts are written out here from the spec (tasks.md T93 / T95), not read from the product; the picker, the 435-frame upload and the hash are test_t49 / test_t52. Spec: specs/m3-config/tasks.md T93 / T94 / T95 / T96."""
-import re, subprocess, unittest
+The order and the counts are written out here from the spec (tasks.md T93 / T95), not read from the product; the picker, the 435-frame upload and the hash are test_t49 / test_t52. Spec: specs/m3-config/tasks.md T93 / T94 / T95 / T96 / T97 / T98."""
+import os, pathlib, re, subprocess, unittest
 from lib import *
 import test_t30 as t30
 from test_t28 import IMG_DIMS
 from test_t49 import SETS20, RPG11, SETS31
 from test_t18 import IDS
 
+UNIFORM = pathlib.Path(os.environ.get("AGMUX_RPG_SRC", pathlib.Path.home() / "Pictures" / "pi-agent-portraits-rpg-uniform" / "agmux"))  # T97: the source of the rpg sets, pre-cropped 192x128
 RPG_LINE = "{}  builtin  idle 2 · think 2 · read 2 · write 2 · tool 2 · hi 2 · success 2"  # T95: every state has two frames
 
 
@@ -60,14 +61,22 @@ class Frames(t30.Base):
             first = {sid: next(i for (s, d, f), i in table.items() if s == sid and d == st) for sid in RPG11}
             self.assertEqual(len(set(first.values())), 11, f"eleven different pictures in {st}")
 
-    def test_the_rpg_frames_are_the_126x84_crops_of_the_source_files(self):
-        table, imgs = frame_table(self.env, self.cfg)
+    def test_the_rpg_frames_are_the_192x128_source_files_sent_as_they_are(self):  # T97 / T98: pre-cropped 3:2, embedsets neither crops nor scales them
+        table, imgs = frame_table(self.env, self.cfg); n = 0
         for (sid, d, f), i in table.items():
             if sid not in RPG11: continue
             with self.subTest(frame=f"{sid}/{d}/{f}"):
-                src = (SRC / "internal" / "avatar" / "sets" / sid / d / f).read_bytes()
-                self.assertEqual(IMG_DIMS(imgs[i]["data"]), (126, 84)); self.assertEqual(imgs[i]["data"], src, "stored already cropped: sent as it is")
+                src = (SRC / "internal" / "avatar" / "sets" / sid / d / f).read_bytes(); n += 1
+                self.assertEqual(IMG_DIMS(imgs[i]["data"]), (192, 128)); self.assertEqual(imgs[i]["data"], src, "stored already cropped: sent as it is")
+        self.assertEqual(n, 11 * 7 * 2)
 
+    @unittest.skipUnless(UNIFORM.is_dir(), f"no {UNIFORM}")
+    def test_the_embedded_rpg_tree_is_the_uniform_source_tree_pixel_for_pixel(self):  # same file names, nothing left over from T95; embedsets re-encodes, so pixels not bytes
+        root = SRC / "internal" / "avatar" / "sets"
+        for sid in RPG11:
+            with self.subTest(set=sid):
+                names = sorted(str(p.relative_to(root / sid)) for p in (root / sid).rglob("*.png")); self.assertEqual(names, sorted(str(p.relative_to(UNIFORM / sid)) for p in (UNIFORM / sid).rglob("*.png")))
+                for n in names: self.assertEqual(decode_png((root / sid / n).read_bytes()), decode_png((UNIFORM / sid / n).read_bytes()), f"{sid}/{n}: not cropped, scaled or recoloured")
 
 if __name__ == "__main__":
     unittest.main()
