@@ -762,3 +762,4 @@
 - 为的是：7 个角色脸部比例自然、远近和用户认可的骑士一致。
 - 检验：`go test ./...`、`make check`；`agmux avatars` 27 套、rpg 行七状态都是 2。
 - reviewer（6be0f52）不通过：必改 1 连按 d 时 review() 在事件循环上二次 Lock 自锁（探针 dd 10/10 卡死）→ 计数式加锁、与回调一一配对，补单测；2 busy 判断无测试能杀（M4）→ 补两集单测；3 触发接线无测试（M9 去掉 Update 里 uploadNext、M11 去掉启动集标记都活）→ 抽出选启动集的小函数两种情况各测，补走 Update 的单测。建议：a recall 的 e 也拿同一把计数锁（采纳）；b wmu / rawWrite 与 os.File 内部写锁重复（保留，注释写明只是不依赖 Go 未写进文档的行为）；c 选择框关掉就停补传（采纳实现，design 已改措辞）。退 dev。
+- dev 交付（worktree-agmux-dev-t101 c3a1aff，合回 main）：7 套 98 张 192×128，删 4 套；27 套 / 32 个；go test / make check 绿；e2e 只跟改到 py_compile。不走 tester，直接装。
