@@ -424,14 +424,14 @@ class Sets(Base):
             for b in s.encode(): x = ((x ^ b) * 16777619) & 0xFFFFFFFF
             return x
         n = h("aza_choi") % 5 + 1  # Sprites[hash % 5]: bot-01..05 in order (pixel mode: the hash pool is the sprites only)
-        self.config('[avatars]\nrenderer = "pixel"\n[avatars.bind]\n"bravo-29" = "aza_choi"\n"alpha-main" = "aza_choi"\n')
-        t = self.board(); raw = t.raw(); cs = cards_of(raw); rows = parse_screen(raw); first = avatar_cells(rows, named(cs, "bravo-29"))
+        self.config('[avatars]\nrenderer = "pixel"\n[avatars.bind]\n"charlie-30" = "aza_choi"\n"alpha-main" = "aza_choi"\n')
+        t = self.board(); raw = t.raw(); cs = cards_of(raw); rows = parse_screen(raw); first = avatar_cells(rows, named(cs, "charlie-30"))
         self.assertNotIn(PLACEHOLDER, raw); self.assertTrue(any(x[0] != " " for r in first for x in r))
-        t.close(); self.config(f'[avatars]\nrenderer = "pixel"\n[avatars.bind]\n"bravo-29" = "bot-0{n}"\n"alpha-main" = "aza_choi"\n')
+        t.close(); self.config(f'[avatars]\nrenderer = "pixel"\n[avatars.bind]\n"charlie-30" = "bot-0{n}"\n"alpha-main" = "aza_choi"\n')
         t = self.board(); raw = t.raw(); cs = cards_of(raw); rows = parse_screen(raw)
-        self.assertEqual(avatar_cells(rows, named(cs, "bravo-29")), first, f"a set id shows the sprite bot-0{n} (fnv32a('aza_choi') % 5) in pixel mode")
+        self.assertEqual(avatar_cells(rows, named(cs, "charlie-30")), first, f"a set id shows the sprite bot-0{n} (fnv32a('aza_choi') % 5) in pixel mode")
         t.close(); self.board()  # and again: stable across runs
-        t = self.board(); self.assertEqual(avatar_cells(parse_screen(t.raw()), named(cards_of(t.raw()), "bravo-29")), first)
+        t = self.board(); self.assertEqual(avatar_cells(parse_screen(t.raw()), named(cards_of(t.raw()), "charlie-30")), first)
 
     def test_bind_and_state_file_accept_set_ids(self):
         self.config('[avatars]\ndefault = "bot-02"\n[avatars.bind]\n"bravo-29" = "aza_choi"\n'); t = self.board(); raw, cs = self.images(t)
