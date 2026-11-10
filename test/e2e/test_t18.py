@@ -38,7 +38,7 @@ def listing(env=None):
 
 LISTING = listing()
 N_SETS = len([i for i in LISTING if not i.startswith("bot-")])  # image sets in the default listing (aza_choi + the built-in party ones)
-LABEL = {**{i: i for i in LISTING}, **dict(zip(SPRITE_NAMES, IDS))}  # a cell's label: a set's id, a sprite's name
+LABEL = {**{i: i for i in LISTING}, **{i[:9] + "…": i for i in LISTING if len(i) > 10}, **dict(zip(SPRITE_NAMES, IDS))}  # a cell's label: a set's id (T93: an id wider than the 10 column cell is cut to 9 characters + `…`, rpg-sword…; the message row has the whole id), a sprite's name
 
 
 def find_grid(snap):
@@ -73,7 +73,7 @@ def overlay(snap, sets=None):
                 continue
             ink = [c for c in lab if c[0] != " "]
             ident = LABEL.get(text, text)
-            rows.append(dict(id=ident, name=text if ident != text else None, sprite=("".join(c[0] for c in snap[y].cells[x + pad:x + pad + 6]), "".join(c[0] for c in snap[y + 1].cells[x + pad:x + pad + 6])),
+            rows.append(dict(id=ident, name=text if text in SPRITE_NAMES else None, sprite=("".join(c[0] for c in snap[y].cells[x + pad:x + pad + 6]), "".join(c[0] for c in snap[y + 1].cells[x + pad:x + pad + 6])),
                              marker=any(c[2] == C_FOCUS for c in ink), current=any(c[1] == C_FOCUS and c[2] != C_FOCUS for c in ink), gr=gr, gc=gc, row=y, col=x))
     return dict(rows=rows, box=(x0, y0, 5 * cw + 2, 2 + CELL_H * shown), shown=shown, cell_w=cw)
 

@@ -1,6 +1,6 @@
-"""T49 ten more built-in image sets (developer / researcher / operator / tester / designer, naruto / sasuke / sakura / kakashi / itachi): `agmux avatars` lists 20 sets then the 5 sprites in a fixed order, each new set with all
-seven states; a set of the user's with a built-in id replaces it in place; the picker (all 5 rows of 5 on a tall screen, scrolling on a short one) shows the same order; the board uploads 281 frames (141 + 10 x 14) through the client tty without a cut APC; the default
-hash picks among all 20 sets. Spec: specs/m3-config/tasks.md T49. The order is written out here from the spec, not read from the product."""
+"""T49 ten more built-in image sets (developer / researcher / operator / tester / designer, naruto / sasuke / sakura / kakashi / itachi): `agmux avatars` lists 30 sets (20 + 10 rpg, T93) then the 5 sprites in a fixed order, each new set with all
+seven states; (T93 added ten static rpg sets after them: 30 in all, see test_t94) a set of the user's with a built-in id replaces it in place; the picker (all 5 rows of 5 on a tall screen, scrolling on a short one) shows the same order; the board uploads 291 frames (141 + 10 x 14 + 10 x 1) through the client tty without a cut APC; the default
+hash picks among all 30 sets. Spec: specs/m3-config/tasks.md T49. The order is written out here from the spec, not read from the product."""
 import json, re, subprocess, time, unittest
 from lib import *
 from lib import BUILTIN_ORDER
@@ -11,6 +11,8 @@ from test_t38 import Base as B38
 from test_t28 import card_avatar, cards_of, IMG_DIMS
 
 SETS20 = ["aza_choi", "cipher", "default", "forge", "moss", "nova", "oana", "quill", "red", "sprocket", "developer", "researcher", "operator", "tester", "designer", "naruto", "sasuke", "sakura", "kakashi", "itachi"]
+RPG10 = ["rpg-swordsman", "rpg-paladin", "rpg-ranger", "rpg-cleric", "rpg-arcanist", "rpg-scholar", "rpg-alchemist", "rpg-merchant", "rpg-rogue", "rpg-bard"]  # T93, manifest order; static: one idle frame each
+SETS30 = SETS20 + RPG10
 NEW10 = SETS20[10:]
 ALL7 = "idle 2 · think 2 · read 2 · write 2 · tool 2 · hi 2 · success 2"
 
@@ -24,11 +26,11 @@ class Listing(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr); return r.stdout
 
     def test_the_helper_order_is_the_spec_order(self):
-        self.assertEqual(BUILTIN_ORDER, SETS20)
+        self.assertEqual(BUILTIN_ORDER, SETS30)
 
-    def test_twenty_builtin_sets_in_the_fixed_order_then_a_blank_line_then_the_five_sprites(self):
+    def test_thirty_builtin_sets_in_the_fixed_order_then_a_blank_line_then_the_five_sprites(self):
         out = self.avatars(); sets, _, rest = out.partition("\n\n"); lines = sets.split("\n")
-        self.assertEqual([l.split("  ")[0] for l in lines], SETS20); self.assertTrue(all("  builtin  " in l for l in lines), lines)
+        self.assertEqual([l.split("  ")[0] for l in lines], SETS30); self.assertTrue(all("  builtin  " in l for l in lines), lines)
         self.assertEqual(re.findall(r"^(bot-\d\d)  ", rest, re.M), IDS)
 
     def test_each_new_set_has_all_seven_states(self):
@@ -38,31 +40,33 @@ class Listing(unittest.TestCase):
 
     def test_a_user_set_with_a_builtin_id_replaces_it_and_keeps_its_place(self):
         write_avatar_set(self.cfg, "designer", {"idle": 1}); write_avatar_set(self.cfg, "naruto", {"idle": 3, "hi": 1}); lines = self.avatars().split("\n\n")[0].split("\n")
-        self.assertEqual([l.split("  ")[0] for l in lines], SETS20, "same 20 ids, same positions")
+        self.assertEqual([l.split("  ")[0] for l in lines], SETS30, "same 30 ids, same positions")
         self.assertEqual(lines[14], "designer  user  idle 1 · think 0 · read 0 · write 0 · tool 0 · hi 0 · success 0"); self.assertEqual(lines[15], "naruto  user  idle 3 · think 0 · read 0 · write 0 · tool 0 · hi 1 · success 0")
         self.assertEqual(lines[13], f"tester  builtin  {ALL7}")
 
-    def test_a_user_set_of_another_name_comes_after_the_twenty(self):
-        write_avatar_set(self.cfg, "mine", {"idle": 1}); self.assertEqual([l.split("  ")[0] for l in self.avatars().split("\n\n")[0].split("\n")], SETS20 + ["mine"])
+    def test_a_user_set_of_another_name_comes_after_the_thirty(self):
+        write_avatar_set(self.cfg, "mine", {"idle": 1}); self.assertEqual([l.split("  ")[0] for l in self.avatars().split("\n\n")[0].split("\n")], SETS30 + ["mine"])
 
 
 class Picker(B32):
-    def test_the_picker_walks_the_twenty_then_the_sprites_in_five_rows_or_scrolling_on_a_short_screen(self):
-        t = self.board(tmux=False); self.to_a2(t); ov = self.open(t); self.assertEqual(ov["shown"], 5, "25 cells, all 5 rows (T52)")
-        cells = sweep(t); self.assertEqual([r["id"] for r in cells], SETS20 + IDS); self.assertEqual([r["name"] for r in cells][20:], SPRITE_NAMES)
-        order = SETS20 + IDS; total = (len(order) + 4) // 5; t.close()
-        t = self.board(tmux=False, w=80, h=24, loose=True); self.to_a2(t); ov = self.open(t); rows = ov["shown"]; self.assertLess(rows, total, "80x24 has no room for all five")
-        for target in (13, 14, 15, 19, 20, 24, 17, 0):
+    def test_the_picker_walks_the_thirty_then_the_sprites_in_seven_rows_or_scrolling_on_a_short_screen(self):
+        t = self.board(tmux=False); self.to_a2(t); ov = self.open(t); self.assertEqual(ov["shown"], 7, "35 cells, all 7 rows (T52)")
+        cells = sweep(t); self.assertEqual([r["id"] for r in cells], SETS30 + IDS); self.assertEqual([r["name"] for r in cells][30:], SPRITE_NAMES)
+        order = SETS30 + IDS; total = (len(order) + 4) // 5; t.close()
+        t = self.board(tmux=False, w=80, h=24, loose=True); self.to_a2(t); ov = self.open(t); rows = ov["shown"]; self.assertLess(rows, total, "80x24 has no room for all seven")
+        for target in (13, 14, 15, 19, 20, 24, 29, 30, 34, 17, 0):
             self.move_to(t, order[target], order); ov = overlay(t.snap()); first = min(max(target // 5 - rows // 2, 0), total - rows)
             self.assertEqual([r["id"] for r in ov["rows"]], order[first * 5:(first + rows) * 5][:len(ov["rows"])], f"cursor on {order[target]}: rows {first}..{first + rows - 1}"); self.assertEqual(self.cursor(t), order[target])
 
     def test_enter_on_a_new_set_binds_it(self):
-        t = self.board(tmux=False); self.to_a2(t); self.open(t); self.move_to(t, "kakashi", SETS20 + IDS); t.keys("Enter"); time.sleep(0.8)
-        self.assertEqual(json.loads(self.json.read_text()), {"pj-fallback": "kakashi"})
+        for sid in ("kakashi", "rpg-paladin", "rpg-bard"):  # T93: the rpg ones are in the picker too (first / middle / last of them)
+            with self.subTest(set=sid):
+                t = self.board(tmux=False); self.to_a2(t); self.open(t); self.move_to(t, sid, SETS30 + IDS); t.keys("Enter"); time.sleep(0.8)
+                self.assertEqual(json.loads(self.json.read_text()), {"pj-fallback": sid}); t.close(); self.json.unlink()
 
 
 class Upload(B38):
-    def test_281_frames_go_to_the_client_tty_whole_and_decodable_and_fast_enough(self):
+    def test_291_frames_go_to_the_client_tty_whole_and_decodable_and_fast_enough(self):
         tty = self.tty(); self.env.set_tmux(session="fl-own", clients=[(100, "outer", "main", "xterm-kitty", tty.path)]); t0 = time.time(); r = self.run_board(settle=0, timeout=30)
         last = [0, time.time()]
         def quiet():
@@ -70,7 +74,7 @@ class Upload(B38):
             if n != last[0]: last[:] = [n, time.time()]
             return time.time() - last[1] > 0.5
         self.assertTrue(wait(quiet, 30, 0.05)); took = last[1] - t0; data = tty.bytes(); cmds = kitty_commands(data); imgs = kitty_images(cmds)
-        self.assertEqual(len(imgs), 281, "141 + 10 sets x 7 states x 2 frames"); self.assertGreater(len(cmds), 4000, "768-byte chunks"); self.assertEqual(len(re.findall(rb"\x1b_G", data)), len(cmds), "every APC is a whole sequence")
+        self.assertEqual(len(imgs), 291, "141 + 10 sets x 7 states x 2 frames + 10 rpg sets x 1 frame"); self.assertGreater(len(cmds), 4000, "768-byte chunks"); self.assertEqual(len(re.findall(rb"\x1b_G", data)), len(cmds), "every APC is a whole sequence")
         for c in cmds: self.assertLess(len(c["raw"]), 1024)
         for i in imgs.values(): self.assertTrue(i["data"].startswith(b"\x89PNG"))
         self.assertLess(took, 6.0, f"the whole upload ({len(data) / 1e6:.1f} MB) with a fast reader took {took:.1f}s (dev: < 1 s)"); r.send("q"); self.assertTrue(r.exited(5))
@@ -87,7 +91,7 @@ class Upload(B38):
 
     def test_a_user_set_with_a_builtin_id_replaces_its_frames_in_the_upload(self):
         write_avatar_set(self.cfg, "designer", {"idle": 1}); tty = self.tty(); self.env.set_tmux(session="fl-own", clients=[(100, "outer", "main", "xterm-kitty", tty.path)]); r = self.run_board()
-        self.assertEqual(len(kitty_images(kitty_commands(tty.bytes()))), 281 - 14 + 1); r.send("q")
+        self.assertEqual(len(kitty_images(kitty_commands(tty.bytes()))), 291 - 14 + 1); r.send("q")
 
 
 class Hash(t28.Base):
@@ -97,7 +101,7 @@ class Hash(t28.Base):
         t = self.board(); raw = t.raw(); sets = set()
         for c in cards_of(raw):
             ids = {p[2] for p in card_avatar(raw, c)}; self.assertEqual(len(card_avatar(raw, c)), 12); sets |= {who[i] for i in ids if i in who}
-        self.assertTrue(sets & set(NEW10), f"9 cards hash over 20 sets: {sorted(sets)}"); self.assertTrue(sets <= set(SETS20), sets)
+        self.assertTrue(sets & set(NEW10), f"9 cards hash over 30 sets: {sorted(sets)}"); self.assertTrue(sets <= set(SETS30), sets)
 
 
 if __name__ == "__main__":
