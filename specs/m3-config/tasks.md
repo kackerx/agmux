@@ -712,3 +712,13 @@
 - tester（worktree-agmux-tester-t94 bcba2d7，合回 main 465c23d）：目标 51073f4，产品 0 红；t94 新 7 条全绿，跟改 t49 / t52 / t18 / lib；受影响套件约 540 条。红：t28 `test_a_bound_set_is_a_stable_sprite_in_pixel_mode`（bda8af4 上同样红，非本批，派 dev 查根因）；t17 working 边框色并行负载抖动，单跑绿。发现：选择框格宽 10，6 个 rpg id 显示成 `rpg-sword…`，消息行显示全名（照准，不改）。**第十八批通过，目标 51073f4**。
 - t28 红查明（dev bisect）：测试错。bravo-29 是 working 卡（mood Scan 按帧扫眼睛），抓屏落在不同帧画面就不同；157146f（T67/T70）后更常抓到动帧。SpriteFor 选法没变。照准：tester 改用 idle 卡 charlie-30。
 - tester 8302f9a（合回 main）：t28 改用 charlie-30，连跑 5 次绿，故意改错预期会红。
+
+## 第十九批（用户 2026-11-10：RPG 头像换成动图，加修女）
+
+### T95 RPG 集换成多帧（dev）
+- 要做：`go run ./tools/embedsets internal/avatar/sets ~/Pictures/pi-agent-portraits-rpg-animated/emotes/rpg-*`（11 套，pi-agent-portrait 格式，七个状态各 2 帧，128×128），替换第十八批的 10 套静态集，新增 `rpg-sister`（金发白帽修女）。`builtinOrder` 里 rpg-sister 排 rpg 组第一（用户的预览页把她放第一），其余照旧。单测去掉第十八批给 rpg- 前缀的「只有 idle」豁免；个数 30 → 31 套、35 → 36 个。CREDITS / README 跟改（来源目录 README：GPT 按 6×5 sheet 生成，参考 party-hud CC0 画像，有逐帧修正记录）。
+- 为的是：头像随会话状态变化（思考、读、写、调工具），一眼看出会话在干什么。
+- 验收：`go test ./...`、`make check`；`agmux avatars` 每个 rpg 行七个状态都是 2；真 kitty 截图 rpg-sister 和一张 working 卡。
+
+### T96 e2e 跟改（tester）
+- t94 从「只有 idle、其余 0、回落不闪」改成「七状态各 2 帧」；BUILTIN_ORDER 加 rpg-sister；写死 31 / 36 处（大多已改成按 LISTING 派生）；t49 帧数 291 → 141 + 10×7×2 + 11×7×2。跑受影响套件。
