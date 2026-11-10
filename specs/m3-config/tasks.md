@@ -751,3 +751,4 @@
 ### T100 e2e（tester，T98 之后）
 - 启动上传帧数 = 当前卡片用到的集的帧；`a` 打开后补传其余；新会话用新集后补传；同集只传一次；慢读者 / stall 回落照旧。
 - 用户验收（2026-11-10）：统一构图版脸被拉长、头被压扁。根因在来源导出脚本（rpg-uniform/scripts/export.py 110–116 行纵向分段拉伸 + 横向单独缩放，非等比），不是 agmux。第二十批不装；改请 shopify-orch 的作图 agent 用 Gemini Nano Banana 重做（只许等比缩放，交 rpg-v4/agmux 192×128，先出 paladin + sister 两个样）。第二十一批 T99 照常。
+- tester（worktree-agmux-tester-t98 73293e5，合回 main）：目标 92e28c4 产品 0 红；受影响 216 条，load 51 下 15 条超时红，重跑 57/57 绿。t94 改 192×128 + 与 rpg-uniform/agmux 解码像素相同（AGMUX_RPG_SRC 可改，缺目录跳过）；t49 enter 绑定改等 avatars.json；t38 慢读者 delay 0.002。直接 kitty 起看板到出现 sessions：0.8–1.3 s（8cb1245 0.6–0.8 s）。素材被拉伸不装，测试改动留着，新素材到后 t94 源目录跟改。
