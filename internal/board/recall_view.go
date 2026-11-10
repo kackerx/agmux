@@ -132,8 +132,12 @@ func (m recallModel) frame() (view string, x, y int, ok bool) {
 	lines := m.inputBox(prog)
 	if bh := m.bodyH(); bh > 0 {
 		lw := m.listW()
-		body := recallBox(m.boxColor(m.locked && !m.previewFocused(), cRecallBorder), m.listTitle(), m.listLines(bh-2, lw-2), lw, bh)
-		if m.previewOn() {
+		lh := m.listBoxH()
+		body := recallBox(m.boxColor(m.locked && !m.previewFocused(), cRecallBorder), m.listTitle(), m.listLines(lh-2, lw-2), lw, lh)
+		if m.stacked() {
+			title, content := m.previewParts(m.pvRows())
+			body = append(body, recallBox(m.boxColor(m.previewFocused(), cRecallPreview), title, content, m.w, bh-lh)...)
+		} else if m.previewOn() {
 			title, content := m.previewParts(bh - 2)
 			pv := recallBox(m.boxColor(m.previewFocused(), cRecallPreview), title, content, m.w-lw, bh)
 			for i := range body {
@@ -392,7 +396,12 @@ func (m recallModel) previewParts(rows int) (title string, content []string) {
 }
 
 // pvInner is the columns of text in the preview: its box less the borders and a space either side.
-func (m recallModel) pvInner() int { return max(m.w-m.listW()-4, 1) }
+func (m recallModel) pvInner() int {
+	if m.stacked() {
+		return max(m.w-4, 1)
+	}
+	return max(m.w-m.listW()-4, 1)
+}
 
 // previewContent: the card (where, when, which agent), then the sentences.
 func (m recallModel) previewContent(r recall.Result, w int) []string {
@@ -407,7 +416,7 @@ func (m recallModel) previewContent(r recall.Result, w int) []string {
 
 // previewScrollMax is how far the preview of r can be scrolled down.
 func (m recallModel) previewScrollMax(r recall.Result) int {
-	return max(len(m.previewContent(r, m.pvInner()))-m.listRows(), 0)
+	return max(len(m.previewContent(r, m.pvInner()))-m.pvRows(), 0)
 }
 
 // buildPreview is previewContent without the cache.

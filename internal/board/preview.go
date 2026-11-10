@@ -16,6 +16,8 @@ import (
 const (
 	previewMinTerm = 100 // narrower terminals can't open it
 	previewMinW    = 60
+	stackMinW      = 40 // recall: narrower than previewMinTerm but at least this wide and stackMinH tall, the preview goes under the list
+	stackMinH      = 24
 )
 
 // previewInner is the columns of text in a w-wide preview (a longer line is cut): one of gap from the cards, then "│ " … " │".

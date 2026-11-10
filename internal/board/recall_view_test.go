@@ -285,3 +285,33 @@ func TestRecallPanelIsInsideTheList(t *testing.T) {
 		}
 	}
 }
+
+// AGMUX_RECALL_PREVIEW=below: a narrow, tall terminal gets the preview under the list; the list and the
+// preview boxes fill the body between them, and nothing is wider than the terminal.
+func TestRecallPreviewBelow(t *testing.T) {
+	t.Setenv("AGMUX_RECALL_PREVIEW", "below")
+	w := newRWorld(t)
+	w.fill()
+	m := resized(t, w.model(), 62, 40)
+	if !m.stacked() || !m.previewOn() {
+		t.Fatal("62x40 should stack the preview under the list")
+	}
+	lines := strings.Split(rview(m), "\n")
+	if len(lines) != 40 {
+		t.Fatalf("%d lines, want 40", len(lines))
+	}
+	for i, l := range lines {
+		if ansi.StringWidth(l) > 62 {
+			t.Fatalf("line %d is %d wide", i, ansi.StringWidth(l))
+		}
+	}
+	if n := strings.Count(rview(m), "┗"); n < 3 { // query, list, preview
+		t.Errorf("%d boxes closed, want 3", n)
+	}
+	if got := m.listRows() + m.pvRows() + 4; got != m.bodyH() {
+		t.Errorf("list %d + preview %d rows + 4 borders != body %d", m.listRows(), m.pvRows(), m.bodyH())
+	}
+	if short := resized(t, w.model(), 62, 20); short.stacked() { // too low to share
+		t.Error("62x20 should not stack")
+	}
+}

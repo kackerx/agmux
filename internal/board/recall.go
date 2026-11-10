@@ -106,7 +106,7 @@ type recallEditedMsg struct{ err error }
 // are not resumed), project the project of the current directory. The index is brought up to date
 // when the program starts (Init), and the screen shows what is there as it is built.
 func newRecallModel(ix *recall.Index, cfg *config.Config, live []store.Session, project, query string) recallModel {
-	m := recallModel{ix: ix, cfg: cfg, live: live, project: project, query: query, qpos: len([]rune(query)), locked: query != "", progress: &recallProgress{}, pvCache: &pvCache{}, indexing: true,
+	m := recallModel{ix: ix, cfg: cfg, live: live, project: project, query: query, scopeCWD: os.Getenv("AGMUX_RECALL_SCOPE") == "project", qpos: len([]rune(query)), locked: query != "", progress: &recallProgress{}, pvCache: &pvCache{}, indexing: true,
 		now: time.Now, lookPath: exec.LookPath, copyToClip: copyToClipboard, unticked: map[string]bool{},
 		statDir: func(p string) error { _, err := os.Stat(p); return err },
 		editor: func() string {
@@ -313,13 +313,35 @@ func (m recallModel) bodyH() int {
 func (m recallModel) msgRow() bool { return m.h >= 8 || m.bodyH() == 0 && m.h >= 5 }
 
 // listRows is the sessions the list shows at once: its box less the two borders.
-func (m recallModel) listRows() int { return max(m.bodyH()-2, 1) }
+func (m recallModel) listRows() int { return max(m.listBoxH()-2, 1) }
 
-func (m recallModel) previewOn() bool { return m.w >= previewMinTerm }
+// stacked: with AGMUX_RECALL_PREVIEW=below, a narrow but tall terminal (a side panel) keeps the preview by
+// putting it under the list; without it, narrower than previewMinTerm has no preview.
+func (m recallModel) stacked() bool {
+	return m.w < previewMinTerm && m.w >= stackMinW && m.h >= stackMinH && os.Getenv("AGMUX_RECALL_PREVIEW") == "below"
+}
+
+func (m recallModel) previewOn() bool { return m.w >= previewMinTerm || m.stacked() }
+
+// listBoxH is the rows of the list's box: all of the body, or its upper half when the preview is under it.
+func (m recallModel) listBoxH() int {
+	if m.stacked() {
+		return (m.bodyH() + 1) / 2
+	}
+	return m.bodyH()
+}
+
+// pvRows is the rows of text the preview shows at once: its box less the two borders.
+func (m recallModel) pvRows() int {
+	if m.stacked() {
+		return max(m.bodyH()-m.listBoxH()-2, 1)
+	}
+	return m.listRows()
+}
 
 // listW is the columns the list gets.
 func (m recallModel) listW() int {
-	if m.previewOn() {
+	if m.previewOn() && !m.stacked() {
 		return m.w - previewW(m.w)
 	}
 	return m.w
@@ -386,7 +408,7 @@ func (m recallModel) mouse(e tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if m.panel || e.Action != tea.MouseActionPress || bh == 0 || e.Y < 3 || e.Y >= 3+bh {
 		return m, nil
 	}
-	inList := e.X < lw
+	inList := e.X < lw && (!m.stacked() || e.Y < 3+m.listBoxH())
 	switch e.Button {
 	case tea.MouseButtonWheelUp, tea.MouseButtonWheelDown:
 		d := 1
