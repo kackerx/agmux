@@ -711,3 +711,4 @@
 - dev 交付（worktree-agmux-dev-t93 6f8e6aa，合回 main 51073f4）：10 套各 1 帧 126×84；go test / make check 绿；真 kitty 截图 rpg-paladin 脸在，头顶白发被 3:2 裁一点。单测对 rpg- 前缀免「每状态有帧」（用处回落 idle）。**默认 hash 池 20 → 30 套，没绑头像的旧会话头像会变**（照准：用户说「加到默认里」）。受影响 e2e 清单交 tester。**第十八批目标 51073f4**。
 - tester（worktree-agmux-tester-t94 bcba2d7，合回 main 465c23d）：目标 51073f4，产品 0 红；t94 新 7 条全绿，跟改 t49 / t52 / t18 / lib；受影响套件约 540 条。红：t28 `test_a_bound_set_is_a_stable_sprite_in_pixel_mode`（bda8af4 上同样红，非本批，派 dev 查根因）；t17 working 边框色并行负载抖动，单跑绿。发现：选择框格宽 10，6 个 rpg id 显示成 `rpg-sword…`，消息行显示全名（照准，不改）。**第十八批通过，目标 51073f4**。
 - t28 红查明（dev bisect）：测试错。bravo-29 是 working 卡（mood Scan 按帧扫眼睛），抓屏落在不同帧画面就不同；157146f（T67/T70）后更常抓到动帧。SpriteFor 选法没变。照准：tester 改用 idle 卡 charlie-30。
+- tester 8302f9a（合回 main）：t28 改用 charlie-30，连跑 5 次绿，故意改错预期会红。
