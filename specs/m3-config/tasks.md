@@ -753,3 +753,12 @@
 - 用户验收（2026-11-10）：统一构图版脸被拉长、头被压扁。根因在来源导出脚本（rpg-uniform/scripts/export.py 110–116 行纵向分段拉伸 + 横向单独缩放，非等比），不是 agmux。第二十批不装；改请 shopify-orch 的作图 agent 用 Gemini Nano Banana 重做（只许等比缩放，交 rpg-v4/agmux 192×128，先出 paladin + sister 两个样）。第二十一批 T99 照常。
 - tester（worktree-agmux-tester-t98 73293e5，合回 main）：目标 92e28c4 产品 0 红；受影响 216 条，load 51 下 15 条超时红，重跑 57/57 绿。t94 改 192×128 + 与 rpg-uniform/agmux 解码像素相同（AGMUX_RPG_SRC 可改，缺目录跳过）；t49 enter 绑定改等 avatars.json；t38 慢读者 delay 0.002。直接 kitty 起看板到出现 sessions：0.8–1.3 s（8cb1245 0.6–0.8 s）。素材被拉伸不装，测试改动留着，新素材到后 t94 源目录跟改。
 - dev 016434b（T99 初版）：tmux 外按需上传 + cursorOut 写锁，真 kitty 补传 0 乱码；启动上传 13.4 → 2.7 MB（夹具 9 会话），起到看板出现 5.6–9.3 → 3.3–5.4 s。**tmux 里运行中上传被 tmux 重画截断（印 base64、约一半集丢图）**。用户定：tmux 里照旧启动全传、运行中不传；下一批做 `t=f` 传文件路径（design 已改）。旧 e2e 62 FAIL + 1 ERROR 全是「启动传全部 N 帧」类，归 T100（只对 tmux 外改）。
+- 用户 2026-11-10：RPG 重做「直接做吧，不用测了，我自己端到端看」——shopify-orch 直接做 11 个（脸部照原骑士 3:2 裁放大），到图后 dev 收进内置、我装，不走 tester；T99 也不再派 tester（T100 取消），reviewer 照走。
+- shopify-orch 范围变更（用户对它说 11 个太多）：v4 只交 7 个 rpg-paladin / sister / swordsman / ranger / arcanist / rogue / scholar。我定：rpg-cleric / alchemist / merchant / bard 从内置下掉（旧图构图不一致；用户的 avatars.json 只绑了 paladin / ranger / sister，不受影响）。到图后 dev 一次做：7 套换 v4、4 套删、builtinOrder 和计数跟改（27 套 / 32 个），不走 tester。
+- dev 6be0f52（T99 改 C）：tmux 里启动全传（13,392,666 字节、435 帧，同 92e28c4）；tmux 外按需（启动 13.3 → 2.7 MB）；d 交出终端时 gate 写锁停住上传。go test / make check（-race）绿。tmux 外旧 e2e 34 条「启动传全部帧」类会红（e2e-c.log），T100 改成只跟改断言、延后。送 reviewer。
+
+### T101 RPG 收成 7 套 v4（dev，不走 tester）
+- 要做：`go run ./tools/embedsets internal/avatar/sets ~/Pictures/pi-agent-portraits-rpg-v4/agmux/rpg-*`（7 套，七状态各 2 帧，192×128，已预裁，不裁不缩）；删 `internal/avatar/sets/rpg-cleric|alchemist|merchant|bard`；`builtinOrder` 的 rpg 段改成 rpg-sister, rpg-swordsman, rpg-paladin, rpg-ranger, rpg-arcanist, rpg-scholar, rpg-rogue；单测计数 27 套 / 32 个；CREDITS（来源 rpg-v4/README 与 qa/：等比缩放 sx==sy、眼线 0.335 H、下巴 0.653 H，Gemini Nano Banana，shopify-orch 的作图 agent）、README 跟改。e2e 里写死的 rpg 列表 / 计数（lib.py BUILTIN_ORDER、t49、t52、t94）一并跟改到能跑，不跑验收。
+- 为的是：7 个角色脸部比例自然、远近和用户认可的骑士一致。
+- 检验：`go test ./...`、`make check`；`agmux avatars` 27 套、rpg 行七状态都是 2。
+- reviewer（6be0f52）不通过：必改 1 连按 d 时 review() 在事件循环上二次 Lock 自锁（探针 dd 10/10 卡死）→ 计数式加锁、与回调一一配对，补单测；2 busy 判断无测试能杀（M4）→ 补两集单测；3 触发接线无测试（M9 去掉 Update 里 uploadNext、M11 去掉启动集标记都活）→ 抽出选启动集的小函数两种情况各测，补走 Update 的单测。建议：a recall 的 e 也拿同一把计数锁（采纳）；b wmu / rawWrite 与 os.File 内部写锁重复（保留，注释写明只是不依赖 Go 未写进文档的行为）；c 选择框关掉就停补传（采纳实现，design 已改措辞）。退 dev。
