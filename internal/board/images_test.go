@@ -653,7 +653,7 @@ func TestUploadImages(t *testing.T) {
 	os.WriteFile(tty, nil, 0o644)
 	asFile(t)
 	r := &fakeRunner{}
-	note, err := uploadImages(ImageMode{On: true, Client: "/dev/c", TTY: tty, Note: "kept"}, r)
+	note, err := uploadImages(ImageMode{On: true, Client: "/dev/c", TTY: tty, Note: "kept"}, r, avatar.Sets, nil)
 	got, _ := os.ReadFile(tty)
 	if err != nil || note != "kept" || !strings.HasPrefix(string(got), "\x1b_Ga=T,U=1") || strings.Contains(string(got), "\x1bPtmux;") || strings.Contains(string(got), "\x1b[?1049") {
 		t.Errorf("to the tty: err %v, note %q, wrote %.40q", err, note, got)
@@ -665,7 +665,7 @@ func TestUploadImages(t *testing.T) {
 	out, _ := os.Create(filepath.Join(t.TempDir(), "stdout"))
 	old := os.Stdout
 	os.Stdout = out
-	note, err = uploadImages(ImageMode{On: true, Client: "/dev/c", TTY: filepath.Join(t.TempDir(), "no", "such", "tty")}, &fakeRunner{})
+	note, err = uploadImages(ImageMode{On: true, Client: "/dev/c", TTY: filepath.Join(t.TempDir(), "no", "such", "tty")}, &fakeRunner{}, avatar.Sets, nil)
 	os.Stdout = old
 	out.Close()
 	got, _ = os.ReadFile(out.Name())
@@ -695,7 +695,7 @@ func TestUploadImagesWriteError(t *testing.T) {
 	out, _ := os.Create(filepath.Join(t.TempDir(), "stdout"))
 	old := os.Stdout
 	os.Stdout = out
-	note, err := uploadImages(ImageMode{On: true, Client: "/dev/c", TTY: "/dev/ttys001", Note: "stale"}, &fakeRunner{})
+	note, err := uploadImages(ImageMode{On: true, Client: "/dev/c", TTY: "/dev/ttys001", Note: "stale"}, &fakeRunner{}, avatar.Sets, nil)
 	os.Stdout = old
 	out.Close()
 	got, _ := os.ReadFile(out.Name())
@@ -712,7 +712,7 @@ func TestUploadImagesOutsideTmux(t *testing.T) {
 	out, _ := os.Create(filepath.Join(t.TempDir(), "stdout"))
 	old := os.Stdout
 	os.Stdout = out
-	note, err := uploadImages(ImageMode{On: true}, &fakeRunner{})
+	note, err := uploadImages(ImageMode{On: true}, &fakeRunner{}, avatar.Sets, nil)
 	os.Stdout = old
 	out.Close()
 	got, _ := os.ReadFile(out.Name())
@@ -729,7 +729,7 @@ func TestUploadImagesRefreshFailNotFatal(t *testing.T) {
 	os.WriteFile(tty, nil, 0o644)
 	asFile(t)
 	r := &fakeRunner{tmuxFail: map[string]error{"refresh-client": errors.New("can't find client: /dev/c")}}
-	note, err := uploadImages(ImageMode{On: true, Client: "/dev/c", TTY: tty}, r)
+	note, err := uploadImages(ImageMode{On: true, Client: "/dev/c", TTY: tty}, r, avatar.Sets, nil)
 	got, _ := os.ReadFile(tty)
 	if err != nil || note != "" || !strings.HasPrefix(string(got), "\x1b_Ga=T") {
 		t.Errorf("refresh-client failed: err %v note %q tty %.30q", err, note, got)

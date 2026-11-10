@@ -116,6 +116,7 @@ type Model struct {
 	top       int        // lines scrolled off the top of the cards while scrolled; the focus leaving the view ends it
 
 	attached *attachedSrc // the panes opened for background sessions; src with them laid over it
+	up       *imgUpload   // pictures still to send to the terminal while the board runs (nil: none, as in the tests)
 	curOut   *cursorOut   // where the terminal cursor is put (nil: nowhere, as in the tests)
 	curOn    bool         // the terminal cursor is shown
 
@@ -135,7 +136,7 @@ func New(src Source, run Runner) Model {
 }
 
 // Run polls p in the background and runs the board until the user quits. img is DetectImages's
-// answer: when it says pictures, they are uploaded first.
+// answer: when it says pictures, the sets the cards wear are uploaded first, the others when they are needed.
 func Run(p *store.Poller, cfg *config.Config, img ImageMode, stay bool) (*RecallResult, error) {
 	var stayNote string
 	if stay && os.Getenv("TMUX") == "" {
@@ -149,12 +150,25 @@ func Run(p *store.Poller, cfg *config.Config, img ImageMode, stay bool) (*Recall
 	m := New(p, realRunner{})
 	m.cfg, m.keymap, m.stay = cfg, cfg.KeyMap(), stay
 	if img.On { // before the screen is taken over: bubbletea must not interleave with the upload
-		note, err := uploadImages(img, realRunner{})
+		used := usedSets(p.Sessions())
+		var sets []*avatar.Set
+		for _, id := range used {
+			set, _ := avatar.SetByID(id)
+			sets = append(sets, set)
+		}
+		note, err := uploadImages(img, realRunner{}, sets, nil)
 		if err != nil {
 			return nil, err
 		}
+		if img.TTY != "" && note != img.Note { // it fell back to passthrough: the tty is not tried again
+			img.TTY = ""
+		}
 		img.Note = note
 		useImages = true
+		m.up = &imgUpload{img: img, req: map[string]bool{}}
+		for _, id := range used {
+			m.up.req[id] = true
+		}
 	}
 	lines := slices.Clone(avatar.Problems())
 	if img.Note != "" {
@@ -167,6 +181,9 @@ func Run(p *store.Poller, cfg *config.Config, img ImageMode, stay bool) (*Recall
 		m = m.say(cRed, strings.Join(lines, "; "))
 	}
 	m.curOut = &cursorOut{File: os.Stdout}
+	if m.up != nil {
+		m.up.out = rawOut{m.curOut}
+	}
 	final, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion(), tea.WithOutput(m.curOut)).Run()
 	if err != nil && img.On && os.Getenv("TMUX") == "" { // the upload switched screens: bubbletea may not have switched back
 		io.WriteString(os.Stdout, "\x1b[?1049l")
@@ -246,6 +263,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			popup = m.askPopup()
 		}
 		return m, tea.Batch(nextFrame(), cmd, popup)
+	case uploadedMsg:
+		m = m.uploaded(msg)
 	case popupMsg:
 		if stayFooter != msg.yes {
 			stayFooter = msg.yes

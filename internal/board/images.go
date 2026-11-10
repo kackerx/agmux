@@ -5,10 +5,13 @@ import (
 	"hash/fnv"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 	"unsafe"
+
+	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/kackerx/agmux/internal/avatar"
 	"github.com/kackerx/agmux/internal/config"
@@ -203,19 +206,25 @@ var outQueue = func(fd int) (int, error) {
 
 func (w ttyWriter) Close() error { return syscall.Close(w.fd) }
 
-// uploadImages sends the pictures where the terminal that stores them can be reached: to the tty of
+// uploadImages sends sets' pictures where the terminal that stores them can be reached: to the tty of
 // the tmux client in the real terminal, or, if that cannot be opened or written, through tmux's
 // passthrough (one tmux layer, an attached client and allow-passthrough on); outside tmux to
 // stdout. note is img.Note, or what to say instead when it fell back.
-func uploadImages(img ImageMode, r Runner) (note string, err error) {
+// out nil is the start, before the screen is taken over: stdout itself (outside tmux, on the alternate
+// screen). Otherwise it is the running board's own stdout, where each write must keep out of a frame's way.
+func uploadImages(img ImageMode, r Runner, sets []*avatar.Set, out io.Writer) (note string, err error) {
+	stdout, via := io.Writer(os.Stdout), avatar.ToTerminal
+	if out != nil {
+		stdout, via = out, avatar.ToScreen
+	}
 	if os.Getenv("TMUX") == "" {
-		return img.Note, avatar.Upload(os.Stdout, avatar.Sets, avatar.ToTerminal)
+		return img.Note, avatar.Upload(stdout, sets, via)
 	}
 	note = img.Note
 	if img.TTY != "" {
 		f, oerr := openTTY(img.TTY)
 		if oerr == nil {
-			oerr = avatar.Upload(f, avatar.Sets, avatar.ToTTY)
+			oerr = avatar.Upload(f, sets, avatar.ToTTY)
 			f.Close()
 			r.Tmux("refresh-client", "-t", img.Client) // if tmux's own drawing was cut into, it draws the screen again
 			if oerr == nil {
@@ -224,5 +233,79 @@ func uploadImages(img ImageMode, r Runner) (note string, err error) {
 		}
 		note = fmt.Sprintf("avatars: cannot write to %s (%v); using tmux passthrough, which needs allow-passthrough on", img.TTY, oerr)
 	}
-	return note, avatar.Upload(os.Stdout, avatar.Sets, avatar.ToPassthrough)
+	return note, avatar.Upload(stdout, sets, avatar.ToPassthrough)
+}
+
+// imgUpload is the running board's picture uploads (T99): a set goes to the terminal when a card
+// or the picker first needs it, one set at a time in the background, each only once. The terminal
+// shows nothing in a placeholder cell until its picture is there.
+type imgUpload struct {
+	img  ImageMode
+	out  io.Writer       // the board's stdout, one write at a time
+	req  map[string]bool // the sets asked for already: uploaded, on their way, or failed (not tried again)
+	busy bool
+}
+
+// uploadedMsg: set id is in the terminal (or, with err, is not).
+type uploadedMsg struct {
+	id   string
+	note string
+	err  error
+}
+
+// rawOut is the board's stdout for an upload's writes.
+type rawOut struct{ c *cursorOut }
+
+func (w rawOut) Write(p []byte) (int, error) { return w.c.rawWrite(p) }
+
+// usedSets are the image sets the cards now wear.
+func usedSets(ss []store.Session) []string {
+	var ids []string
+	for _, s := range ss {
+		if isSet(s.AvatarID) && !slices.Contains(ids, s.AvatarID) {
+			ids = append(ids, s.AvatarID)
+		}
+	}
+	return ids
+}
+
+// uploadNext starts the upload of the set that is wanted most and not in the terminal yet: the
+// one under the picker's cursor, then those the cards wear, then (picker open) all the others.
+func (m Model) uploadNext() tea.Cmd {
+	u := m.up
+	if u == nil || u.busy {
+		return nil
+	}
+	want := usedSets(m.src.Sessions())
+	if m.mode == pickAvatar {
+		ids := avatar.Listing()
+		want = append(append([]string{ids[m.pick]}, want...), ids...)
+	}
+	for _, id := range want {
+		set, ok := avatar.SetByID(id)
+		if !ok || u.req[id] {
+			continue
+		}
+		u.req[id], u.busy = true, true
+		run, img, out := m.run, u.img, u.out
+		img.Note = "" // the answer is only what an upload had to fall back to
+		return func() tea.Msg {
+			note, err := uploadImages(img, run, []*avatar.Set{set}, out)
+			return uploadedMsg{id, note, err}
+		}
+	}
+	return nil
+}
+
+// uploaded takes a finished upload: a failure is said once, and a tty that stopped reading is not tried again.
+func (m Model) uploaded(msg uploadedMsg) Model {
+	m.up.busy = false
+	switch {
+	case msg.err != nil:
+		m = m.say(cRed, msg.err.Error())
+	case msg.note != "":
+		m.up.img.TTY = ""
+		m = m.say(cRed, msg.note)
+	}
+	return m
 }
