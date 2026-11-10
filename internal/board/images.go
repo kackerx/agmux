@@ -270,7 +270,7 @@ func usedSets(ss []store.Session) []string {
 }
 
 // uploadNext starts the upload of the set that is wanted most and not in the terminal yet: the
-// one under the picker's cursor, then those the cards wear, then (picker open) all the others.
+// one under the picker's cursor, then those the cards wear, then (picker open, outside tmux) all the others.
 func (m Model) uploadNext() tea.Cmd {
 	u := m.up
 	if u == nil || u.busy {
@@ -279,7 +279,10 @@ func (m Model) uploadNext() tea.Cmd {
 	want := usedSets(m.src.Sessions())
 	if m.mode == pickAvatar {
 		ids := avatar.Listing()
-		want = append(append([]string{ids[m.pick]}, want...), ids...)
+		want = append([]string{ids[m.pick]}, want...)
+		if os.Getenv("TMUX") == "" { // in tmux, ten MB written to the client's tty while tmux draws gets cut into (T99 measured): only what the cursor lands on
+			want = append(want, ids...)
+		}
 	}
 	for _, id := range want {
 		set, ok := avatar.SetByID(id)

@@ -127,3 +127,25 @@ func TestUploadFailureIsSaidOnceAndTheSetIsNotRetried(t *testing.T) {
 		t.Errorf("a tty that stopped reading is tried again: TTY %q, msg %q", m.up.img.TTY, m.msg)
 	}
 }
+
+// In tmux the picker sends only the cursor's set (a bulk write to the client's tty is cut into by tmux's drawing).
+func TestPickerInTmuxUploadsOnlyTheCursorSet(t *testing.T) {
+	useThree(t)
+	t.Setenv("TMUX", "/tmp/tmux-1/default,1,0")
+	var out bytes.Buffer
+	m := uploadModel(&out, store.Session{ID: "a", AvatarID: "s1"})
+	m, _, _ = step(t, m)
+	m.mode, m.pick = pickAvatar, 2
+	var got []string
+	for {
+		var id string
+		var ok bool
+		if m, id, ok = step(t, m); !ok {
+			break
+		}
+		got = append(got, id)
+	}
+	if strings.Join(got, ",") != "s3" {
+		t.Errorf("picker in tmux uploads %v, want only s3", got)
+	}
+}
