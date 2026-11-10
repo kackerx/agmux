@@ -755,3 +755,4 @@
 - dev 016434b（T99 初版）：tmux 外按需上传 + cursorOut 写锁，真 kitty 补传 0 乱码；启动上传 13.4 → 2.7 MB（夹具 9 会话），起到看板出现 5.6–9.3 → 3.3–5.4 s。**tmux 里运行中上传被 tmux 重画截断（印 base64、约一半集丢图）**。用户定：tmux 里照旧启动全传、运行中不传；下一批做 `t=f` 传文件路径（design 已改）。旧 e2e 62 FAIL + 1 ERROR 全是「启动传全部 N 帧」类，归 T100（只对 tmux 外改）。
 - 用户 2026-11-10：RPG 重做「直接做吧，不用测了，我自己端到端看」——shopify-orch 直接做 11 个（脸部照原骑士 3:2 裁放大），到图后 dev 收进内置、我装，不走 tester；T99 也不再派 tester（T100 取消），reviewer 照走。
 - shopify-orch 范围变更（用户对它说 11 个太多）：v4 只交 7 个 rpg-paladin / sister / swordsman / ranger / arcanist / rogue / scholar。我定：rpg-cleric / alchemist / merchant / bard 从内置下掉（旧图构图不一致；用户的 avatars.json 只绑了 paladin / ranger / sister，不受影响）。到图后 dev 一次做：7 套换 v4、4 套删、builtinOrder 和计数跟改（27 套 / 32 个），不走 tester。
+- dev 6be0f52（T99 改 C）：tmux 里启动全传（13,392,666 字节、435 帧，同 92e28c4）；tmux 外按需（启动 13.3 → 2.7 MB）；d 交出终端时 gate 写锁停住上传。go test / make check（-race）绿。tmux 外旧 e2e 34 条「启动传全部帧」类会红（e2e-c.log），T100 改成只跟改断言、延后。送 reviewer。
