@@ -957,9 +957,9 @@ def scan_set(d):
     return out if any(x[0] == "idle" for x in out) else None
 
 
-# T49 / T93: the built-in order is fixed (tasks.md T49 顺序, T93): the first ten of pi-emote's by name, GPT's five characters, the five naruto ones, the ten static rpg ones (manifest order); a directory not named here (none now) goes after them by name
+# T49 / T93 / T95: the built-in order is fixed (tasks.md T49 顺序, T93, T95): the first ten of pi-emote's by name, GPT's five characters, the five naruto ones, the eleven rpg ones (rpg-sister first, then the ten of manifest order); a directory not named here (none now) goes after them by name
 BUILTIN_ORDER = ["aza_choi", "cipher", "default", "forge", "moss", "nova", "oana", "quill", "red", "sprocket", "developer", "researcher", "operator", "tester", "designer", "naruto", "sasuke", "sakura", "kakashi", "itachi",
-                 "rpg-swordsman", "rpg-paladin", "rpg-ranger", "rpg-cleric", "rpg-arcanist", "rpg-scholar", "rpg-alchemist", "rpg-merchant", "rpg-rogue", "rpg-bard"]
+                 "rpg-sister", "rpg-swordsman", "rpg-paladin", "rpg-ranger", "rpg-cleric", "rpg-arcanist", "rpg-scholar", "rpg-alchemist", "rpg-merchant", "rpg-rogue", "rpg-bard"]
 
 
 def set_list(cfg=None, src=None):

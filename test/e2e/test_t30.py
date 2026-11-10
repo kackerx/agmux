@@ -47,6 +47,7 @@ class Base(t28.Base):
             order = [seq[i + 1] for i in range(len(seq) - 1) if seq[i] != seq[i + 1]]
             for a, b in zip([seq[0]] + order, order): self.assertEqual(b, want[(want.index(a) + 1) % len(want)], f"{name}: frames advance in file-name order: {order}")
             if len(want) > 1: self.assertGreaterEqual(len(set(seq)), 2, f"{name} ({state}): the frames should cycle, saw {set(seq)}")
+        t.close()  # T96: test_t94 calls this once per rpg set; do not leave eleven boards running
 
 
 class Mapping(Base):
