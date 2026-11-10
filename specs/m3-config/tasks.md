@@ -736,3 +736,4 @@
 
 ### T98 e2e 跟改（tester）
 - t94 的「126×84 且字节与源文件一致」改成 192×128、源目录 rpg-uniform/agmux；其余个数不变。t38 / t49 上传量和耗时类断言按新字节数核。跑受影响套件。
+- dev 交付（worktree-agmux-dev-t97 692ce1b，合回 main 92e28c4）：154 帧 192×128，embedsets 不裁不缩（逐像素与源相同，字节是重编码）；只动 sets/rpg-*、CREDITS、README；go test / make check 绿；真 kitty 截图 11 个远近一致。量：rpg PNG 3.3 → 6.7 MB，全部内置 6.9 → 10.3 MB，二进制 +3.35 MB，**看板启动上传 8.9 → 13.4 MB**，435 帧全到 3.3–4.2 s（负载噪声大）。**第二十批目标 92e28c4**。
