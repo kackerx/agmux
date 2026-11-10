@@ -107,7 +107,7 @@ def _group(frames):
 
 
 BUILTIN = _group(scan_set(SETS)) if SETS.exists() else {}  # aza_choi: {state dir: [file names]} (the other built-in sets are in set_list())
-N_BUILTIN = sum(len(fr) for _, _, fr in set_list())  # frames of ALL built-in sets (141 at de20b1e): what a board uploads when the user has no sets
+N_BUILTIN = sum(len(fr) for _, _, fr in set_list())  # frames of ALL built-in sets (281 before T93, 291 with the ten rpg sets): what a board uploads when the user has no sets
 BUILTIN_LINE = avatars_line("aza_choi", {k: len(v) for k, v in BUILTIN.items()})  # the first line of `agmux avatars`
 IMG_DIMS = lambda data: __import__("struct").unpack(">II", data[16:24])  # (width, height) from a PNG's IHDR
 # fixture (test_t3), T30 states: alpha-main working on Bash -> tool, bravo-29 raw idle but a subagent works -> think, a3 / d1 need you -> hi, c2 / e1 done -> success

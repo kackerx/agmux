@@ -1,4 +1,4 @@
-"""T52 the `a` picker shows every row: rows = ceil(cells / 5) (25 cells -> 5 rows), it scrolls only when the screen has no room below (or above) the card for all of them. Then it shows fewer rows and the box's own
+"""T52 the `a` picker shows every row: rows = ceil(cells / 5) (35 cells -> 7 rows since T93), it scrolls only when the screen has no room below (or above) the card for all of them. Then it shows fewer rows and the box's own
 borders say how many avatars are scrolled out: `╭─ ↑ 5 more ───╮` / `╰─ ↓ 10 more ──╯` (muted label, the rest of the rule in the focus colour, nothing when nothing is that way); the box keeps its height and place
 while the cursor moves; a one row box that fits beside the card goes there, not to the top of the screen. Spec: specs/m3-config/tasks.md T52 + design.md「选择框」; geometry is read off the screen (test_t18.find_grid).
 The oracle for the counts is the screen itself: the cells drawn are a run of whole grid rows of the listing, the label above counts the cells before the first one, the label below the cells after the last."""
@@ -9,6 +9,7 @@ from test_t18 import overlay, to_start, LISTING, SPRITE_NAMES, GRID_COLS
 import test_t32 as t32
 
 MUTED = (98, 114, 164)
+N, ROWS = len(LISTING), (len(LISTING) + 4) // 5  # T93: 30 sets + 5 sprites = 35 cells, 7 rows (it was 25 / 5)
 
 
 def near(a, b, d=3): return a is not None and all(abs(x - y) <= d for x, y in zip(a, b))  # the muted colour comes back from tmux a step off (97, 113, 163)
@@ -61,21 +62,21 @@ class Base(t32.Base):
 
 
 class Tall(Base):
-    def test_25_cells_show_all_five_rows_with_plain_borders_on_a_tall_screen(self):
-        t = self.board(tmux=False, w=80, h=40, loose=True); ov = self.at_a2(t); self.assertEqual(ov["shown"], 5, t.text()); self.assertEqual(ov["box"][2:], (52, 2 + 3 * 5))
-        self.assertEqual([r["id"] for r in ov["rows"]], LISTING); self.assertEqual(len(LISTING), 25); self.assertEqual(edges(t.snap(), ov), (None, None), "no more line, the borders are a plain rule")
-        self.assertEqual([r["name"] for r in ov["rows"]][20:], SPRITE_NAMES, "the fifth row, the sprites, is on screen")
+    def test_every_cell_shows_all_rows_with_plain_borders_on_a_tall_screen(self):
+        t = self.board(tmux=False, w=80, h=40, loose=True); ov = self.at_a2(t); self.assertEqual(ov["shown"], ROWS, t.text()); self.assertEqual(ov["box"][2:], (52, 2 + 3 * ROWS))
+        self.assertEqual([r["id"] for r in ov["rows"]], LISTING); self.assertEqual(len(LISTING), 35); self.assertEqual(edges(t.snap(), ov), (None, None), "no more line, the borders are a plain rule")
+        self.assertEqual([r["name"] for r in ov["rows"]][30:], SPRITE_NAMES, "the last row, the sprites, is on screen")
         t.keys("q"); time.sleep(0.2); self.assertIsNone(overlay(t.snap()))
 
-    def test_the_box_never_moves_or_changes_while_the_cursor_walks_all_25(self):
-        t = self.board(tmux=False, w=80, h=40, loose=True); self.at_a2(t); self.walk(t, LISTING, rows=5)
+    def test_the_box_never_moves_or_changes_while_the_cursor_walks_every_cell(self):
+        t = self.board(tmux=False, w=80, h=40, loose=True); self.at_a2(t); self.walk(t, LISTING, rows=ROWS)
 
-    def test_rows_follow_the_cell_count_25_26_30_31(self):
-        for extra, rows, last in ((1, 6, 1), (5, 6, 5), (6, 7, 1)):
+    def test_rows_follow_the_cell_count_35_36_40_41(self):
+        for extra, rows, last in [(e, (N + e + 4) // 5, (N + e - 1) % 5 + 1) for e in (1, 5, 6)]:  # 36 -> 8 rows (1 in the last), 40 -> 8 (5), 41 -> 9 (1)
             with self.subTest(user_sets=extra):
                 names = [f"zz{k}" for k in range(extra)]
                 for n in names: write_avatar_set(self.cfg, n, {"idle": 1})
-                order = self.listing(names); self.assertEqual(len(order), 25 + extra)
+                order = self.listing(names); self.assertEqual(len(order), N + extra)
                 t = self.board(tmux=False, w=80, h=70, loose=True); ov = self.at_a2(t)
                 self.assertEqual(ov["shown"], rows, t.text()); self.assertEqual([r["id"] for r in ov["rows"]], order); self.assertEqual(ov["box"][3], 2 + 3 * rows)
                 self.assertEqual(edges(t.snap(), ov), (None, None)); self.assertEqual(len([r for r in ov["rows"] if r["gr"] == rows - 1]), last, "the last row holds what is left")
@@ -91,9 +92,9 @@ class Short(Base):
     def test_fewer_rows_with_the_count_in_the_borders_and_a_box_that_stays_put(self):
         t = self.board(tmux=False, w=80, h=24, loose=True); t.keys("j"); time.sleep(0.3); fc, ov, gy, gr = self.place(t, 80, 24)
         self.assertEqual((ov["box"][1], ov["shown"]), (gy, gr), t.text()); self.assertLess(gr, 5, "this screen is too short for all five rows"); to_start(t)
-        self.assertEqual(edges(t.snap(), overlay(t.snap())), (None, 25 - 5 * gr), "at the first cell: nothing above, a count below"); self.assertRegex(t.text(), rf"╰─ ↓ {25 - 5 * gr} more ─+╯")
+        self.assertEqual(edges(t.snap(), overlay(t.snap())), (None, N - 5 * gr), "at the first cell: nothing above, a count below"); self.assertRegex(t.text(), rf"╰─ ↓ {N - 5 * gr} more ─+╯")
         seen = self.walk(t, LISTING, rows=gr)
-        self.assertEqual(seen[0][1:], (None, 25 - 5 * gr)); self.assertEqual(seen[-1][0], "bot-05"); self.assertEqual(seen[-1][1:], (25 - 5 * gr, None), "on the last row ↑ is there and ↓ is a plain rule")
+        self.assertEqual(seen[0][1:], (None, N - 5 * gr)); self.assertEqual(seen[-1][0], "bot-05"); self.assertEqual(seen[-1][1:], (N - 5 * gr, None), "on the last row ↑ is there and ↓ is a plain rule")
         self.assertTrue(any(u and d for _, u, d in seen), "in between both ends have a count")
 
     def test_the_counts_for_a_listing_whose_last_row_is_not_full(self):
@@ -113,7 +114,7 @@ class Short(Base):
         self.assertEqual((up, down), (None, 145 - 5 * ov["shown"])); self.assertGreaterEqual(down, 100); self.assertEqual(ov["box"][2], 52)
 
     def test_enter_binds_the_set_under_the_cursor_after_scrolling(self):
-        for target in (17, 24):
+        for target in (17, 24, 34):
             with self.subTest(cell=LISTING[target]):
                 t = self.board(tmux=False, w=80, h=24, loose=True); t.keys("j"); time.sleep(0.3); self.open(t); self.move_to(t, LISTING[target])
                 ov, up, down = self.state(t, LISTING); self.assertTrue(up, "scrolled"); self.assertEqual(self.cursor(t), LISTING[target]); t.keys("Enter"); time.sleep(0.8)
@@ -135,7 +136,7 @@ class Placement(Base):
             for _ in range(3):
                 fc = [c for c in find_cards(t.snap()) if c.ok and border_colours(c) == {C_FOCUS}]
                 if fc and fc[0].r + 5 <= h:
-                    fc = fc[0]; ov = self.open(t); gy, gr = t32.grid_place(fc.r, 5, h, 5); checked += 1
+                    fc = fc[0]; ov = self.open(t); gy, gr = t32.grid_place(fc.r, 5, h, ROWS); checked += 1
                     got = (ov["box"][1], ov["shown"]); modes.add("below" if gy == fc.r + 5 else "above" if gy < fc.r else "top")
                     if got != (gy, gr): bad.append((h, fc.r, "got", got, "want", (gy, gr)))
                     else:
