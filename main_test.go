@@ -63,7 +63,7 @@ func TestAvatarsOutput(t *testing.T) {
 	for _, id := range []string{"developer", "researcher", "operator", "tester", "designer", "naruto", "sasuke", "sakura", "kakashi", "itachi"} {
 		want = append(want, id+"  builtin  idle 2 · think 2 · read 2 · write 2 · tool 2 · hi 2 · success 2")
 	}
-	for _, id := range []string{"rpg-sister", "rpg-swordsman", "rpg-paladin", "rpg-ranger", "rpg-cleric", "rpg-arcanist", "rpg-scholar", "rpg-alchemist", "rpg-merchant", "rpg-rogue", "rpg-bard"} {
+	for _, id := range []string{"rpg-sister", "rpg-swordsman", "rpg-paladin", "rpg-ranger", "rpg-arcanist", "rpg-scholar", "rpg-rogue"} {
 		want = append(want, id+"  builtin  idle 2 · think 2 · read 2 · write 2 · tool 2 · hi 2 · success 2")
 	}
 	want = append(want,
