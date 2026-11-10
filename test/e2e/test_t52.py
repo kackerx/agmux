@@ -94,7 +94,7 @@ class Short(Base):
         self.assertEqual((ov["box"][1], ov["shown"]), (gy, gr), t.text()); self.assertLess(gr, 5, "this screen is too short for all five rows"); to_start(t)
         self.assertEqual(edges(t.snap(), overlay(t.snap())), (None, N - 5 * gr), "at the first cell: nothing above, a count below"); self.assertRegex(t.text(), rf"╰─ ↓ {N - 5 * gr} more ─+╯")
         seen = self.walk(t, LISTING, rows=gr)
-        self.assertEqual(seen[0][1:], (None, N - 5 * gr)); self.assertEqual(seen[-1][0], "bot-05"); self.assertEqual(seen[-1][1:], (N - 5 * gr, None), "on the last row ↑ is there and ↓ is a plain rule")
+        self.assertEqual(seen[0][1:], (None, N - 5 * gr)); self.assertEqual(seen[-1][0], "bot-05"); self.assertEqual(seen[-1][1:], (5 * (ROWS - gr), None), "on the last row ↑ is there and ↓ is a plain rule")
         self.assertTrue(any(u and d for _, u, d in seen), "in between both ends have a count")
 
     def test_the_counts_for_a_listing_whose_last_row_is_not_full(self):
