@@ -62,8 +62,9 @@ class Picker(B32):
     def test_enter_on_a_new_set_binds_it(self):
         for sid in ("kakashi", "rpg-sister", "rpg-paladin", "rpg-bard"):  # T93 / T95: the rpg ones are in the picker too (first / second / middle / last of them)
             with self.subTest(set=sid):
-                t = self.board(tmux=False); self.to_a2(t); self.open(t); self.move_to(t, sid, SETS31 + IDS); t.keys("Enter"); time.sleep(0.8)
-                self.assertEqual(json.loads(self.json.read_text()), {"pj-fallback": sid}); t.close(); self.json.unlink()
+                t = self.board(tmux=False); self.to_a2(t); self.open(t); self.move_to(t, sid, SETS31 + IDS); t.keys("Enter")
+                got = lambda: json.loads(self.json.read_text()) if self.json.exists() else None  # wait for the write, not a fixed 0.8 s: red under load, and a missing file left the last subtest's json for the next one
+                wait(lambda: got() == {"pj-fallback": sid}, 5); self.assertEqual(got(), {"pj-fallback": sid}); t.close(); self.json.unlink(missing_ok=True)
 
 
 class Upload(B38):
@@ -80,15 +81,16 @@ class Upload(B38):
         for i in imgs.values(): self.assertTrue(i["data"].startswith(b"\x89PNG"))
         self.assertLess(took, 6.0, f"the whole upload ({len(data) / 1e6:.1f} MB) with a fast reader took {took:.1f}s (dev: < 1 s)"); r.send("q"); self.assertTrue(r.exited(5))
 
-    def test_the_new_frames_are_the_126x84_crops_and_distinct_per_set(self):
+    def test_the_new_frames_are_the_126x84_crops_and_distinct_per_set_and_the_rpg_ones_192x128(self):
         tty = self.tty(); self.env.set_tmux(session="fl-own", clients=[(100, "outer", "main", "xterm-kitty", tty.path)]); r = self.run_board(); imgs = list(kitty_images(kitty_commands(tty.bytes())).values())
         keys = [(s, d, f) for s, _, fr in set_list() for d, f in fr]; self.assertEqual(len(keys), len(imgs))
-        idle = {}
+        idle, rpg = {}, 0
         for (s, d, f), im in zip(keys, imgs):
+            if s in RPG11: self.assertEqual(IMG_DIMS(im["data"]), (192, 128), f"{s}/{d}/{f}: T97 pre-cropped 3:2, sent as they are"); rpg += 1
             if s in NEW10:
                 self.assertEqual(IMG_DIMS(im["data"]), (126, 84), f"{s}/{d}/{f}")
                 if (d, f) == ("idle", "idle.png"): idle[s] = im["data"]
-        self.assertEqual(sorted(idle), sorted(NEW10)); self.assertEqual(len(set(idle.values())), 10, "ten different faces"); r.send("q")
+        self.assertEqual(sorted(idle), sorted(NEW10)); self.assertEqual(len(set(idle.values())), 10, "ten different faces"); self.assertEqual(rpg, 154); r.send("q")
 
     def test_a_user_set_with_a_builtin_id_replaces_its_frames_in_the_upload(self):
         write_avatar_set(self.cfg, "designer", {"idle": 1}); tty = self.tty(); self.env.set_tmux(session="fl-own", clients=[(100, "outer", "main", "xterm-kitty", tty.path)]); r = self.run_board()

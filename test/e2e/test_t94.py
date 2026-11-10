@@ -68,15 +68,15 @@ class Frames(t30.Base):
             with self.subTest(frame=f"{sid}/{d}/{f}"):
                 src = (SRC / "internal" / "avatar" / "sets" / sid / d / f).read_bytes(); n += 1
                 self.assertEqual(IMG_DIMS(imgs[i]["data"]), (192, 128)); self.assertEqual(imgs[i]["data"], src, "stored already cropped: sent as it is")
-                if UNIFORM.is_dir(): self.assertEqual(src, (UNIFORM / sid / d / f).read_bytes(), f"the embedded file is the rpg-uniform/agmux one byte for byte ({UNIFORM})")
         self.assertEqual(n, 11 * 7 * 2)
 
     @unittest.skipUnless(UNIFORM.is_dir(), f"no {UNIFORM}")
-    def test_the_embedded_rpg_tree_is_the_uniform_source_tree(self):  # same file names, nothing left over from T95
+    def test_the_embedded_rpg_tree_is_the_uniform_source_tree_pixel_for_pixel(self):  # same file names, nothing left over from T95; embedsets re-encodes, so pixels not bytes
         root = SRC / "internal" / "avatar" / "sets"
         for sid in RPG11:
             with self.subTest(set=sid):
-                self.assertEqual(sorted(str(p.relative_to(root / sid)) for p in (root / sid).rglob("*.png")), sorted(str(p.relative_to(UNIFORM / sid)) for p in (UNIFORM / sid).rglob("*.png")))
+                names = sorted(str(p.relative_to(root / sid)) for p in (root / sid).rglob("*.png")); self.assertEqual(names, sorted(str(p.relative_to(UNIFORM / sid)) for p in (UNIFORM / sid).rglob("*.png")))
+                for n in names: self.assertEqual(decode_png((root / sid / n).read_bytes()), decode_png((UNIFORM / sid / n).read_bytes()), f"{sid}/{n}: not cropped, scaled or recoloured")
 
 if __name__ == "__main__":
     unittest.main()
