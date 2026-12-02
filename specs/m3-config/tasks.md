@@ -766,3 +766,12 @@
 - 用户 2026-11-10 验收 7 个 RPG v4：「可以先这样」。出图规则记进 specs/avatar-art.md；待办：火影一组按同一比例重做。
 - dev 1d5a5cc（T99 退回修完，在 worktree-agmux-dev-t97）：handOver 计数式加锁，d 和 recall 的 e 共用；补两集单测、startUpload 抽出 tmux 里 / 外各测、走 Update 的触发单测；reviewer 三个探针全过（dd 0/10 卡死）；wmu 注释写明。送 reviewer 复审。
 - reviewer 复审 1d5a5cc 通过（dd 探针 0/10 卡死；变异 9 个全杀，含 tmux 里改按需被 TestStartUpload 杀）。合回 main，**T99 通过**，不走 tester，直接装。tmux 外旧 e2e 约 34 条「启动传全部帧」类仍红，待补跟改。
+
+## 第二十二批（用户 2026-12-02：recall 支持 codex 和 agy）
+
+### T102 codex / agy 两个来源（Codex 实现）
+- 要做：m6-recall/design.md §3 codex、agy 两条。`internal/recall` 加两个 Source，`index.go` 默认来源表加上；筛选面板、来源标签、en / zh 文案、`agmux -r` 的帮助跟着支持；Resume 两条命令照 design。Source 接口要改就改最小的一处，写进 design §3。
+- 为的是：用户用 codex 和 agy 做的活也能按说过的话找回、原地 resume。
+- 检验：单测用 testdata 里裁短的真实样本（codex rollout 两三种行、agy history 含 slash_command 行）；本机 `agmux -r <codex 会话里的一句话>` 能找到并显示 codex 来源；agy 同样按用户的一句话找到；Resume 的 argv 单测。
+### T103 e2e（tester）
+- 假 HOME 里放 codex 和 agy 样本：搜得到、来源筛选能勾掉、preview 内容（agy 只有你的话）、resume 用假 codex / agy 记下 argv 和 cwd。

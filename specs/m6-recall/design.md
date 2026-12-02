@@ -27,7 +27,7 @@
 `internal/recall`：
 ```go
 type Source interface {
-    Name() string                      // "claude" | "pi"
+    Name() string                      // "claude" | "pi" | "codex" | "agy"
     Files() ([]string, error)          // 本机全部 transcript 路径
     Read(path string, from int64) (Head, []Line, int64, error) // 从偏移读到末尾：会话头（可能部分更新）、新句子、新偏移
     Resume(h Head) []string            // argv：claude --resume <id> / pi --session <file>
@@ -37,7 +37,9 @@ type Line struct{ Role byte /* '>' 用户 '<' agent */; At time.Time; Text strin
 ```
 - Claude：`~/.claude/projects/*/*.jsonl`（`$CLAUDE_CONFIG_DIR` 优先）；头：cwd、customTitle / aiTitle 最后一次、agent-name、gitBranch（store 现成读法）；句：type=user 非 isMeta 的文本块、type=assistant 的 text 块首 200 字。
 - pi：`~/.pi/agent/sessions/*/*.jsonl`（`$PI_CODING_AGENT_DIR`）；头：首行 type=session 的 cwd / id，名字 = 最后一条 session_info.name，没有用第一句；句：type=message 的 role user / assistant 的 text 块。
-- codex / opencode：不实现，接口即扩展点。
+- **codex（用户 2026-12-02 加）**：`$CODEX_HOME/sessions/**/rollout-*.jsonl`（默认 `~/.codex`）。头：`session_meta` 的 session id、cwd（没有就取第一条 `turn_context` 的 cwd）、git 分支（session_meta 里有就取）；名字 = 第一句用户的话（codex 没有会话名）。句：`response_item` 里 `type=message` 的 role `user`（input_text）和 `assistant`（output_text）；role `developer` / `system`、`reasoning`、工具调用和输出、`event_msg`、`token_*` 都不是句子；用户消息里 codex 自己注入的块（`<environment_context>`、`<user_instructions>`、`# AGENTS.md instructions` 开头的）不是句子。`codex exec` 起的非交互会话也收（编排者派给 codex 的活，用户也会想找回）。Resume：在会话目录 `codex resume <id>`。
+- **agy（Antigravity CLI，用户 2026-12-02 加）**：会话正文在 `~/.gemini/antigravity-cli/conversations/<id>.db`，是 SQLite 里的 protobuf，没有公开格式，**不读**。只读 `~/.gemini/antigravity-cli/history.jsonl`：每行一次用户输入（`display` 文本、`timestamp` 毫秒、`workspace` = cwd、`conversationId`）；`type=slash_command` 和没有 conversationId 的行不收。所以 agy 会话**只能按你说过的话找，agent 的回答搜不到、预览里也没有**。名字 = 第一句。Resume：在 workspace 目录 `agy --conversation <id>`。一个 history 文件装着所有会话，和「一个文件一个会话」的接口对不上：实现时可以给 Source 接口加最小的一处（例如 Read 一次返回多个会话），在 tasks 里写明。
+- opencode：不实现。
 - 在跑的：和看板同一份 store 会话表按 id 合并（Live、pane、状态）。
 
 ## 4. 索引
@@ -54,4 +56,4 @@ type Line struct{ Role byte /* '>' 用户 '<' agent */; At time.Time; Text strin
 `[ui] language = "en"`（`en` | `zh`，默认 en；`$AGMUX_LANG` 可覆盖，便于测试）。`internal/i18n`：`T(key string, args ...any) string`，两张表（en / zh）同一组 key，缺 zh 回落 en，缺 key 返回 key 本身并在测试里断言两表 key 集合相等。范围：看板和找回里用户看到的全部文案（底栏、消息行、预览标题、选择框、提示、找回的列头 / 顶栏 / 面板 / 底栏），`agmux setup` 的输出。不翻：`agmux config` 模板注释、`agmux show` 列、日志 / stderr 错误、README。宽度：zh 文案按显示宽度算（现有 ansi.StringWidth），底栏截断逻辑不变。
 
 ## 7. 不做
-会话链合并、assistant 全文 / thinking / 工具输出、删会话 / 改名 / 时间范围、窄屏全屏预览、codex / opencode、fork、记住筛选。tv channel 先留。
+会话链合并、assistant 全文 / thinking / 工具输出、删会话 / 改名 / 时间范围、窄屏全屏预览、opencode、agy 的 agent 回答（protobuf）、fork、记住筛选。tv channel 先留。
