@@ -156,7 +156,7 @@ class Resume(Base):
         self.assertEqual({p: (p.stat().st_size, p.stat().st_mtime_ns) for p in files}, before)
 
 
-KEY = "AIzaSy" + "Q7rT2mW9xK4bN1cV8hJ3fL6dP0sZ5gY2eA"  # Google API key shape (AIza + 35): a made-up one
+KEY = "AIzaSy" + "Q7rT2mW9xK4bN1cV8hJ3fL6dP0sZ5gY2e"  # Google API key shape (AIza + 35): a made-up one
 SUB, PARENT = "019e0100-aaaa-7bbb-8ccc-0000000000d2", "019e0100-aaaa-7bbb-8ccc-0000000000d1"
 
 
@@ -167,10 +167,14 @@ class Fixes(unittest.TestCase):
     def setUp(self):
         self.env = RecallEnv(); self.addCleanup(self.env.cleanup); self.c, self.shop, self.ledger, self.reports = fixture(self.env)
 
+    def ui(self):
+        """the screen is up with all 10 sessions (the 9 of the fixture + the test's own) before anything is typed"""
+        t = RTerm(self.env, args="-r", w=140, h=40); self.addCleanup(t.close); self.assertTrue(wait(lambda: "━ 10/10 " in t.text(), 10), t.text()); time.sleep(0.3); return t
+
     def test_a_codex_sub_agent_session_resumes_with_its_own_id_not_the_parents(self):
         self.env.codex_file(SUB, codex_lines(SUB, self.shop, [("u", "subagent checks the refund ledger")], parent=PARENT, source="exec"), age=1)
         rows, _ = self.env.dump("'refund ledger"); self.assertEqual([(x.source, x.id) for x in rows], [("codex", SUB)], rows)
-        t = RTerm(self.env, args="-r", w=140, h=40); self.addCleanup(t.close); t.lit("'refund ledger")
+        t = self.ui(); t.lit("'refund ledger")
         self.assertTrue(wait(lambda: re.search(r"━ 1/\d+ ", t.text()) and SUB in halves(t)[1], 10), t.text()); time.sleep(0.3); t.keys("Enter"); time.sleep(0.6); t.keys("Enter")
         self.assertTrue(wait(lambda: self.env.ran("codex"), 6), t.text()); self.assertEqual(self.env.ran("codex")[0]["argv"], ["resume", SUB])
 
@@ -178,7 +182,7 @@ class Fixes(unittest.TestCase):
         AK = "15543a49-aaaa-4bbb-8ccc-0000000000a3"
         hist = self.env.home / ".gemini" / "antigravity-cli" / "history.jsonl"; self.env.append(hist, [agy_line(AK, self.ledger, f"call the maps api with {KEY} please", 1)])
         rows, _ = self.env.dump("'maps api"); self.assertEqual([x.id for x in rows], [AK]); self.assertNotIn(KEY, "\n".join(map(str, rows))); self.assertIn("[redacted]", rows[0].snippet + rows[0].name)
-        t = RTerm(self.env, args="-r", w=140, h=40); self.addCleanup(t.close); t.lit("'maps api")
+        t = self.ui(); t.lit("'maps api")
         self.assertTrue(wait(lambda: AK in halves(t)[1], 10), t.text()); time.sleep(0.3); pv = halves(t)[1]; self.assertIn("[redacted]", pv); self.assertNotIn(KEY[:12], t.text())
         self.assertEqual([p.name for p in self.env.recall_dir.rglob("*") if p.is_file() and KEY in p.read_text(errors="replace")], [], "the key never reaches the cache")
 
