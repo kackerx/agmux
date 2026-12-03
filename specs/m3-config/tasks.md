@@ -775,3 +775,4 @@
 - 检验：单测用 testdata 里裁短的真实样本（codex rollout 两三种行、agy history 含 slash_command 行）；本机 `agmux -r <codex 会话里的一句话>` 能找到并显示 codex 来源；agy 同样按用户的一句话找到；Resume 的 argv 单测。
 ### T103 e2e（tester）
 - 假 HOME 里放 codex 和 agy 样本：搜得到、来源筛选能勾掉、preview 内容（agy 只有你的话）、resume 用假 codex / agy 记下 argv 和 cwd。
+- Codex 实现（codex-t102 a0f73a9，Codex session 01a23a9f-80b5-74a3-a0ea-2b77bce05642）：接口拆成 Source（Name / Files / Resume）+ transcriptSource（按偏移 Read，claude / pi / codex）+ historySource（整读、按 conversationId 分组，agy）；go test / make check 绿；本机真数据各一句命中，resume argv 对（没真起 agent）。我核过：go test ./... 全绿，testdata 无个人 id。送 Codex 审查 + tester T103。
