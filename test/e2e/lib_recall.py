@@ -3,7 +3,7 @@ fake `claude` / `pi` / `pbcopy` / `$EDITOR` scripts that record what they were r
 
 Nothing here touches the user's ~/.claude, ~/.pi, ~/.cache or tmux: the Env's HOME is a temp dir, XDG_CACHE_HOME points into it, and PATH holds only the fakes (+ the Env's fake tmux on request).
 Transcript lines are modelled on internal/recall/testdata (anonymised copies of the real formats): Claude `type` user / assistant / custom-title / ai-title / agent-name, pi `session` / `message` / `session_info`."""
-import json, os, re, shlex, subprocess, time, uuid
+import json, os, pathlib, re, shlex, subprocess, time, uuid
 from collections import namedtuple
 from lib import Env, Term, BIN, tm
 
@@ -75,6 +75,41 @@ def pi_lines(sid, cwd, turns, t0=None, name=None):
     return out
 
 
+def codex_lines(sid, cwd, turns, t0=None, branch=None, meta_cwd=True, source="cli", parent=None):
+    """Codex rollout lines (T103, internal/recall/testdata/codex-rollout.jsonl): session_meta (cwd only when meta_cwd, git branch when given), the injected developer / environment / AGENTS.md /
+    user_instructions messages, a turn_context, then per turn: user -> response_item message input_text + its event_msg copy; agent -> reasoning, a function call output, then message output_text.
+    Everything that is not a sentence carries `codex-noise`. parent: a sub-agent's rollout, whose session_meta has its own `id` and the parent's `session_id`. ('raw', text) = a user input_text as is."""
+    t0 = t0 or when(600); n = [0]
+
+    def line(typ, payload):
+        n[0] += 1; return dumps({"timestamp": _ts(t0 + n[0]), "type": typ, "payload": payload})
+
+    def msg(role, btype, text): return line("response_item", {"type": "message", "role": role, "content": [{"type": btype, "text": text}]})
+    meta = {"id": sid, "session_id": parent or sid, "source": source, "originator": "codex_cli_rs"}
+    if meta_cwd: meta["cwd"] = cwd
+    if branch: meta["git"] = {"branch": branch, "commit_hash": "abc"}
+    out = [line("session_meta", meta), msg("developer", "input_text", "codex-noise developer settings"),
+           msg("user", "input_text", f"<environment_context>\n<cwd>{cwd}</cwd>\ncodex-noise env\n</environment_context>"),
+           msg("user", "input_text", f"# AGENTS.md instructions for {cwd}\ncodex-noise agents"), msg("user", "input_text", "<user_instructions>codex-noise prefs</user_instructions>"),
+           line("turn_context", {"cwd": cwd, "model": "m"})]
+    for role, text in turns:
+        if role == "raw": out.append(msg("user", "input_text", text))
+        elif role == "u": out += [msg("user", "input_text", text), line("event_msg", {"type": "user_message", "message": "codex-noise event " + text})]
+        else:
+            out += [line("response_item", {"type": "reasoning", "summary": [{"type": "summary_text", "text": "codex-noise reasoning"}]}),
+                    line("response_item", {"type": "function_call", "name": "shell", "arguments": "{}", "call_id": "c1"}), line("response_item", {"type": "function_call_output", "call_id": "c1", "output": "codex-noise tool output"}),
+                    msg("assistant", "output_text", text), line("event_msg", {"type": "token_count", "info": None})]
+    return out
+
+
+def agy_line(cid, workspace, text, minutes_ago, typ=None):
+    """one line of ~/.gemini/antigravity-cli/history.jsonl (T103, testdata/agy-history.jsonl): timestamp in ms; cid None = no conversationId; typ e.g. slash_command"""
+    d = {"display": text, "timestamp": when(minutes_ago) * 1000, "workspace": workspace}
+    if typ: d["type"] = typ
+    if cid: d["conversationId"] = cid
+    return dumps(d)
+
+
 class RecallEnv(Env):
     """Env + a Claude / pi tree to put transcripts in, a cache dir, a PATH of fakes and `run()` for the agmux under test."""
 
@@ -89,7 +124,7 @@ class RecallEnv(Env):
     # ---- the fakes: each run writes <rec>/<name>.<n> = cwd, then argv one per line, then (stdin of the clipboard ones)
     def _fakes(self):
         d = shlex.quote(str(self.rec))
-        for name in ("claude", "pi", "fakeedit", "pbcopy", "xclip", "wl-copy"):
+        for name in ("claude", "pi", "codex", "agy", "fakeedit", "pbcopy", "xclip", "wl-copy"):
             stdin = 'cat > "$f.stdin"' if name in ("pbcopy", "xclip", "wl-copy") else ""
             marker = "" if stdin else f"printf 'FAKE-{'EDITOR' if name == 'fakeedit' else name.upper()} %s\\n' \"$*\""
             hold = 'while [ -e ' + d + '/hold ]; do sleep 0.1; done' if name == "fakeedit" else ""
@@ -121,6 +156,14 @@ exit 0
     def pi_file(self, cwd, sid, lines, age=60, stamp="2026-10-01T08-00-00-000Z"):
         """~/.pi/agent/sessions/<cwd as pi names it>/<stamp>_<sid>.jsonl"""
         p = self.pi / ("--" + cwd.strip("/").replace("/", "-") + "--") / f"{stamp}_{sid}.jsonl"; return self._put(p, lines, age)
+
+    def codex_file(self, sid, lines, age=60, home=None, day="2026/12/02"):
+        """<home or ~/.codex>/sessions/<day>/rollout-<stamp>-<sid>.jsonl, the way codex lays them out"""
+        p = pathlib.Path(home or self.home / ".codex") / "sessions" / day / f"rollout-{day.replace('/', '-')}T08-00-00-{sid}.jsonl"; return self._put(p, lines, age)
+
+    def agy_history(self, lines, age=1):
+        """~/.gemini/antigravity-cli/history.jsonl (one file for every conversation)"""
+        return self._put(self.home / ".gemini" / "antigravity-cli" / "history.jsonl", lines, age)
 
     def _put(self, p, lines, age):
         p.parent.mkdir(parents=True, exist_ok=True); p.write_text("\n".join(lines) + "\n"); os.utime(p, (when(age), when(age))); return p
