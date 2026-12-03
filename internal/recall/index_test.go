@@ -14,7 +14,7 @@ import (
 
 // spy is a Source that remembers where each Read started, and can fail on one transcript.
 type spy struct {
-	Source
+	transcriptSource
 	mu     sync.Mutex
 	reads  map[string][]int64
 	fail   string
@@ -38,7 +38,7 @@ func (s *spy) Read(path string, from int64) (Head, []Line, int64, error) {
 	if s.fail != "" && strings.HasSuffix(path, s.fail) {
 		return Head{}, nil, from, errors.New("unreadable")
 	}
-	return s.Source.Read(path, from)
+	return s.transcriptSource.Read(path, from)
 }
 
 func (s *spy) readsOf(name string) []int64 {
@@ -66,7 +66,7 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	root := t.TempDir()
-	return &world{t: t, root: root, cache: filepath.Join(t.TempDir(), "recall"), src: &spy{Source: Claude{Dir: root}}}
+	return &world{t: t, root: root, cache: filepath.Join(t.TempDir(), "recall"), src: &spy{transcriptSource: Claude{Dir: root}}}
 }
 
 func (w *world) transcript(id string, data []byte) string {

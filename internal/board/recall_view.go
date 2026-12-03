@@ -270,7 +270,7 @@ func (m recallModel) panelBox() []string {
 	}
 	lines := []string{fg(cMuted, " "+i18n.T("recall.panel.sources"))}
 	for i, s := range m.sources {
-		lines = append(lines, row(i, box(!m.unticked[s])+s))
+		lines = append(lines, row(i, box(!m.unticked[s])+recallSourceLabel(s)))
 	}
 	n := len(m.sources)
 	lines = append(lines, fg(cMuted, " "+i18n.T("recall.panel.scope")),
@@ -282,6 +282,13 @@ func (m recallModel) panelBox() []string {
 	w = min(max(w+2, 28), max(m.w-2, 10))
 	box0 := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(cFocus).Width(w).Render(strings.Join(lines, "\n"))
 	return strings.Split(box0, "\n")
+}
+
+func recallSourceLabel(s string) string {
+	if s == "agy" {
+		return i18n.T("recall.source.agy")
+	}
+	return s
 }
 
 // listColumns are the widths of the columns of the rows now shown, for a list lw wide: the name up
@@ -405,7 +412,8 @@ func (m recallModel) pvInner() int {
 
 // previewContent: the card (where, when, which agent), then the sentences.
 func (m recallModel) previewContent(r recall.Result, w int) []string {
-	key := fmt.Sprintf("%s\x00%s\x00%d\x00%d\x00%d", r.Path, m.query, w, r.MTime, m.now().Unix()/60)
+	// The entry identifies an immutable snapshot, even for sessions sharing a file and timestamp.
+	key := pvKey{entry: r.Entry, query: m.query, width: w, minute: m.now().Unix() / 60}
 	if c := m.pvCache; c.key == key && c.lines != nil {
 		return c.lines
 	}
@@ -423,7 +431,7 @@ func (m recallModel) previewScrollMax(r recall.Result) int {
 func (m recallModel) buildPreview(r recall.Result, w int) []string {
 	e := r.Entry
 	var out []string
-	meta := e.Source
+	meta := recallSourceLabel(e.Source)
 	if e.Branch != "" {
 		meta += " · " + e.Branch
 	}

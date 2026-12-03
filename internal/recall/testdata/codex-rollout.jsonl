@@ -1,0 +1,12 @@
+{"timestamp":"2026-12-02T01:00:00.000Z","ordinal":0,"type":"session_meta","payload":{"id":"019e0100-aaaa-7bbb-8ccc-000000000001","session_id":"019e0100-aaaa-7bbb-8ccc-000000000001","cwd":"/work/catalog","source":"exec","git":{"branch":"fix/catalog-index"}}}
+{"timestamp":"2026-12-02T01:00:00.001Z","ordinal":1,"type":"session_meta","payload":{"session_id":"019e0100-aaaa-7bbb-8ccc-000000000001"}}
+{"timestamp":"2026-12-02T01:00:01.000Z","ordinal":2,"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"Developer settings are injected."}]}}
+{"timestamp":"2026-12-02T01:00:02.000Z","ordinal":3,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>\n<cwd>/work/catalog</cwd>\n</environment_context>"}]}}
+{"timestamp":"2026-12-02T01:00:03.000Z","ordinal":4,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions for /work/catalog\nInjected instructions."}]}}
+{"timestamp":"2026-12-02T01:00:04.000Z","ordinal":5,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<user_instructions>Injected preferences.</user_instructions>"}]}}
+{"timestamp":"2026-12-02T01:00:05.000Z","ordinal":6,"type":"turn_context","payload":{"cwd":"/work/catalog/subdir"}}
+{"timestamp":"2026-12-02T01:00:06.000Z","ordinal":7,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"output_text","text":"Wrong content type."},{"type":"input_text","text":"Why does the catalog skip archived items?"}]}}
+{"timestamp":"2026-12-02T01:00:07.000Z","ordinal":8,"type":"response_item","payload":{"type":"reasoning","summary":[{"type":"summary_text","text":"Private reasoning."}]}}
+{"timestamp":"2026-12-02T01:00:08.000Z","ordinal":9,"type":"response_item","payload":{"type":"function_call_output","output":"Tool output."}}
+{"timestamp":"2026-12-02T01:00:09.000Z","ordinal":10,"type":"event_msg","payload":{"type":"user_message","message":"Event copy of a user message."}}
+{"timestamp":"2026-12-02T01:00:10.000Z","ordinal":11,"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"The catalog query filters archived items."},{"type":"input_text","text":"Wrong content type."}]}}

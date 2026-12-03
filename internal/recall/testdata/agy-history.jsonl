@@ -1,0 +1,6 @@
+{"display":"/help","timestamp":1795510150900,"type":"slash_command","workspace":"/work/other"}
+{"display":"/model","timestamp":1795510150905,"type":"slash_command","workspace":"/work/other","conversationId":"15543a49-aaaa-4bbb-8ccc-000000000001"}
+{"display":"Find the missing archive checksum.","timestamp":1795510150910,"workspace":"/work/archive","conversationId":"15543a49-aaaa-4bbb-8ccc-000000000001"}
+{"display":"Track the nightly reports.","timestamp":1795510150920,"workspace":"/work/reports","conversationId":"15543a49-aaaa-4bbb-8ccc-000000000002"}
+{"display":"This input has no conversation.","timestamp":1795510150925,"workspace":"/work/other"}
+{"display":"Check the staging archive too.","timestamp":1795510150930,"workspace":"/work/archive/staging","conversationId":"15543a49-aaaa-4bbb-8ccc-000000000001"}

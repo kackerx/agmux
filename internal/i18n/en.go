@@ -123,6 +123,7 @@ var en = map[string]string{
 	"recall.scope_short.all":     "all",
 	"recall.scope_short.project": "project",
 	"recall.panel.sources":       "sources",
+	"recall.source.agy":          "agy (your messages only)",
 	"recall.panel.scope":         "scope",
 	"recall.panel.hint":          "%s tick · %s all · %s none · %s close",
 	"recall.running":             "%s is running (%s): jump to it from the board",
