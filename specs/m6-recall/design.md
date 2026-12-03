@@ -46,6 +46,7 @@ type Line struct{ Role byte /* '>' 用户 '<' agent */; At time.Time; Text strin
 - `$XDG_CACHE_HOME/agmux/recall/<来源>-<id>.json`：来源、id、path、cwd、名字、分支、mtime、size、offset、lines[]（≤300 句你的 + ≤300 句 agent 的，每句 ≤200 字，去重），`v` 版本号（格式变了整体重建）。原子写。
 - 打开：stat 全部文件；mtime / size 变了从 offset 续读；size < offset 整读；文件没了删索引。
 - 首次：后台协程按 mtime 新→旧建，边建边出，顶栏 `索引中 n / N`；`agmux -r --reindex` 清缓存重建。
+- **脱敏（2026-12-03 Codex 审查发现）**：所有来源的句子进缓存前，把密钥形状的串（Google API key、GitHub / npm token、sk- 开头的 key、AWS access key id、Bearer 长串）换成 `[redacted]`；规则改了就升缓存版本整体重建，旧缓存里的明文一起被覆盖。
 - 噪音：`This session is being continued`、`<local-command`、`<command-name`、`<task-notification`、`<system-reminder`、`[Request interrupted`、工具结果、<4 字。`[Image #n]` 留。
 - 匹配：全内存，`internal/fuzzy`；每句匹配串 = `来源 项目 分支 会话名 句子`；会话分 = 最高句分，用户句优先，再 mtime。筛选先过滤再匹配。实测每次按键 > 50 ms 才加防抖。
 
