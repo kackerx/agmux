@@ -777,3 +777,4 @@
 - 假 HOME 里放 codex 和 agy 样本：搜得到、来源筛选能勾掉、preview 内容（agy 只有你的话）、resume 用假 codex / agy 记下 argv 和 cwd。
 - Codex 实现（codex-t102 a0f73a9，Codex session 01a23a9f-80b5-74a3-a0ea-2b77bce05642）：接口拆成 Source（Name / Files / Resume）+ transcriptSource（按偏移 Read，claude / pi / codex）+ historySource（整读、按 conversationId 分组，agy）；go test / make check 绿；本机真数据各一句命中，resume argv 对（没真起 agent）。我核过：go test ./... 全绿，testdata 无个人 id。送 Codex 审查 + tester T103。
 - Codex 审查 a0f73a9（session 01a23aad-ea21-7820-9ab4-dbfe2fae4572）BLOCK：1 codex 子 agent rollout 的 session_meta 里 payload.id 是自己、session_id 是父，recall resume 成父会话（本机 33 个）；2 agy history 里有一行以 Google API key 开头，recall 原样进缓存、预览里显示。建议：codex <turn_aborted> 不算句子；codex 目录读不了不中断整次索引。我定：2 改成所有来源共用的脱敏（密钥形状串 → [redacted]）并升缓存版本整体重建；建议全采纳。退回同一 Codex session。
+- Codex 复审 c30edcd（第 2 轮）BLOCK：Claude / pi 会话标题不走脱敏；ghs_ 新格式、ASIA 临时 key 漏；sk- 分支名、Bearer 普通词误伤。两轮不收敛交用户：用户定「不修了，就这样合并推送」，这些记备忘。
