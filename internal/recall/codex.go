@@ -18,7 +18,7 @@ func (c Codex) Files() ([]string, error) {
 	var paths []string
 	err := filepath.WalkDir(filepath.Join(c.Dir, "sessions"), func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
-			if errors.Is(err, fs.ErrNotExist) {
+			if (d != nil && d.IsDir()) || errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
 				return nil
 			}
 			return err
@@ -74,7 +74,8 @@ func (Codex) Read(path string, from int64) (Head, []Line, int64, error) {
 		p := l.Payload
 		switch l.Type {
 		case "session_meta":
-			h = h.Merge(Head{ID: cmp.Or(p.SessionID, p.ID), CWD: p.CWD, Branch: p.Git.Branch})
+			// A subagent's session_id can refer to the parent. id belongs to this rollout.
+			h = h.Merge(Head{ID: cmp.Or(p.ID, p.SessionID), CWD: p.CWD, Branch: p.Git.Branch})
 		case "turn_context":
 			h = h.Merge(Head{CWD: p.CWD, FallbackCWD: true})
 		case "response_item":
@@ -110,5 +111,5 @@ func (Codex) Read(path string, from int64) (Head, []Line, int64, error) {
 func codexInjected(text string) bool {
 	t := strings.TrimSpace(text)
 	return strings.HasPrefix(t, "<environment_context>") || strings.HasPrefix(t, "<user_instructions>") ||
-		strings.HasPrefix(t, "# AGENTS.md instructions")
+		strings.HasPrefix(t, "# AGENTS.md instructions") || strings.HasPrefix(t, "<turn_aborted>")
 }

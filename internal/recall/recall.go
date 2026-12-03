@@ -105,8 +105,19 @@ var noise = []string{
 	"<task-notification", "<system-reminder", "[Request interrupted",
 }
 
-// Clean is the sentence a text makes: white space folded to single spaces, cut to maxText characters;
-// ok is false for what is noise (see noise) or too short to find anything by.
+// Match a credential plus its trailing separator so a fixed-length rule cannot match
+// the prefix of a longer token. Preserve the separator when replacing the credential.
+var secretToken = regexp.MustCompile(`\b(?:` +
+	`AIza[0-9A-Za-z_-]{35}|` +
+	`gh[pousr]_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{24,}|` +
+	`npm_[0-9A-Za-z]{36}|` +
+	`sk-[0-9A-Za-z_-]{24,}|` +
+	`AKIA[0-9A-Z]{16}|` +
+	`(?i:bearer) [0-9A-Za-z._~+/-]{23,}[0-9A-Za-z_~+/-]=*` +
+	`)([^0-9A-Za-z_-]|$)`)
+
+// Clean folds white space, redacts credentials, and cuts the sentence to maxText characters.
+// ok is false for noise or text too short to search.
 func Clean(text string) (s string, ok bool) {
 	text = strings.TrimSpace(pasted.ReplaceAllString(text, ""))
 	for _, n := range noise {
@@ -115,6 +126,7 @@ func Clean(text string) (s string, ok bool) {
 		}
 	}
 	s = strings.Join(strings.Fields(text), " ")
+	s = secretToken.ReplaceAllString(s, "[redacted]${1}")
 	if utf8.RuneCountInString(s) < minText {
 		return "", false
 	}

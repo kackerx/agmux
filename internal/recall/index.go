@@ -20,7 +20,7 @@ import (
 )
 
 // Version is the cache format: an entry of another version is read again from its transcript.
-const Version = 3
+const Version = 4
 
 // Entry is what is known of one session: its head, how far it has been read, and its sentences.
 type Entry struct {
@@ -248,7 +248,7 @@ type historyCache struct {
 
 func (ix *Index) historyEntries(j job, src historySource, cache string) ([]*Entry, error) {
 	var old historyCache
-	valid := loadJSON(cache, &old) && old.V == Version && old.Path == j.path && !slices.Contains(old.Entries, nil)
+	valid := loadJSON(cache, &old) && cacheIsCurrent(cache, old.V) && old.Path == j.path && !slices.Contains(old.Entries, nil)
 	mtime, size := j.fi.ModTime().UnixNano(), j.fi.Size()
 	if valid && old.MTime == mtime && old.Size == size {
 		return old.Entries, nil
@@ -311,7 +311,7 @@ func (e *Entry) Lines() []Line {
 // load reads a cache file; nil when it is not there, is not valid or is of another version.
 func load(path string) *Entry {
 	var e Entry
-	if !loadJSON(path, &e) || e.V != Version {
+	if !loadJSON(path, &e) || !cacheIsCurrent(path, e.V) {
 		return nil
 	}
 	return &e
@@ -320,6 +320,14 @@ func load(path string) *Entry {
 func loadJSON(path string, v any) bool {
 	b, err := os.ReadFile(path)
 	return err == nil && json.Unmarshal(b, v) == nil
+}
+
+func cacheIsCurrent(path string, version int) bool {
+	if version < Version {
+		// Discard old plaintext even if the source cannot be read to rebuild this entry.
+		os.Remove(path)
+	}
+	return version == Version
 }
 
 // save writes a cache file whole or not at all: another agmux opening at the same time never reads half of it.
