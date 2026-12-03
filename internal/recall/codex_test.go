@@ -171,3 +171,56 @@ func TestDefaultWithExplicitDirectoriesAndNoHome(t *testing.T) {
 		t.Errorf("sources with explicit directories: %q", names)
 	}
 }
+
+func TestCodexChildResumesItsOwnRollout(t *testing.T) {
+	const id = "019e0100-aaaa-7bbb-8ccc-000000000002"
+	dir := t.TempDir()
+	path := filepath.Join(dir, "sessions", "2026", "11", "18", "rollout-2026-11-18T19-23-37-"+id+".jsonl")
+	putTranscript(t, path, readFixture(t, "codex-child-rollout.jsonl"))
+	ix := &Index{Dir: t.TempDir(), Sources: []Source{Codex{Dir: dir}}}
+	updateIndex(t, ix)
+
+	got := ix.Search("'child")
+	if len(got) != 1 {
+		t.Fatalf("child search returned %d sessions", len(got))
+	}
+	if argv := ix.Resume(got[0].Entry); got[0].ID != id || !slices.Equal(argv, []string{"codex", "resume", id}) {
+		t.Errorf("resume %q, session ID %q", argv, got[0].ID)
+	}
+	if got[0].Title() != "Check the child catalog job." || len(got[0].Users) != 1 || len(ix.Search("'interrupted")) != 0 {
+		t.Error("Codex indexed the aborted-turn boilerplate")
+	}
+}
+
+func TestCodexUnreadableDirectoryDoesNotBlockOtherSources(t *testing.T) {
+	dir := t.TempDir()
+	blocked := filepath.Join(dir, "codex", "sessions", "00-unreadable")
+	putTranscript(t, filepath.Join(blocked, "rollout-junk.jsonl"), []byte("{}\n"))
+	if err := os.Chmod(blocked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(blocked, 0o700) })
+	if _, err := os.ReadDir(blocked); err == nil {
+		t.Skip("process can read a chmod 000 directory")
+	}
+
+	putTranscript(t, filepath.Join(dir, "codex", "sessions", "2026", "rollout-readable.jsonl"), readFixture(t, "codex-rollout.jsonl"))
+	putTranscript(t, filepath.Join(dir, "claude", "projects", "x", "test.jsonl"), readFixture(t, "claude-session.jsonl"))
+	putTranscript(t, filepath.Join(dir, "pi", "sessions", "x", "test.jsonl"), readFixture(t, "pi-session.jsonl"))
+	putTranscript(t, filepath.Join(dir, "agy", "history.jsonl"), readFixture(t, "agy-history.jsonl"))
+	ix := &Index{Dir: t.TempDir(), Sources: []Source{
+		Codex{Dir: filepath.Join(dir, "codex")}, Claude{Dir: filepath.Join(dir, "claude")},
+		Pi{Dir: filepath.Join(dir, "pi")}, Agy{Dir: filepath.Join(dir, "agy")},
+	}}
+	updateIndex(t, ix)
+	var names []string
+	for _, entry := range ix.Entries() {
+		if !slices.Contains(names, entry.Source) {
+			names = append(names, entry.Source)
+		}
+	}
+	slices.Sort(names)
+	if !slices.Equal(names, []string{"agy", "claude", "codex", "pi"}) {
+		t.Errorf("sources indexed %v", names)
+	}
+}
