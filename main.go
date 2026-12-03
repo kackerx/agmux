@@ -53,6 +53,8 @@ func versionLine(info *debug.BuildInfo) string {
 	return fmt.Sprintf("agmux %s (%s, %s)", v, c, d)
 }
 
+const recallSources = "Sources: Claude Code, pi, codex, and agy (user messages only for agy)."
+
 const usage = `usage: agmux [--version] <command>
 
 commands:
@@ -65,6 +67,7 @@ commands:
           cut a pi-agent-portrait sheet (6 × 5 cells; 19: 5 × 4) into the image set <id>
   recall [--reindex] [--] [query...]      (also: agmux -r [query...])
           find a closed session by what was said in it, and resume it where it was
+          ` + recallSources + `
   recall --dump [--reindex] [--] [query...]
           the sessions that match, one per line, tab-separated: source, id, name, project,
           branch, mtime (UTC), hits, snippet
@@ -252,6 +255,10 @@ func recallCmd(args []string, stdout, stderr io.Writer) int {
 			dump = true
 		case "--reindex":
 			reindex = true
+		case "--help":
+			fmt.Fprintln(stdout, usage)
+			fmt.Fprintln(stdout, recallSources)
+			return 0
 		default:
 			fmt.Fprintf(stderr, "agmux: recall: unknown option %s\n%s\n", args[0], usage)
 			return 2

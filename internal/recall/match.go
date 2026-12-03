@@ -1,6 +1,7 @@
 package recall
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -144,7 +145,7 @@ func (ix *Index) SearchIn(query string, f Filter) []Result {
 		if a.MTime != b.MTime {
 			return cmpInt(b.MTime, a.MTime)
 		}
-		return strings.Compare(a.Path, b.Path)
+		return cmp.Or(strings.Compare(a.Path, b.Path), strings.Compare(a.ID, b.ID))
 	})
 	return out
 }

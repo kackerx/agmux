@@ -273,3 +273,34 @@ func TestGlobCharactersMatchOnlyThemselves(t *testing.T) {
 		}
 	}
 }
+
+func TestCleanRedactsSecretTokens(t *testing.T) {
+	google := "AIza" + strings.Repeat("a", 34) + "-"
+	github := "ghp_" + strings.Repeat("B", 36)
+	for _, c := range []struct{ name, in, want string }{
+		{"google alone", google, "[redacted]"},
+		{"adjacent keys", "(" + google + "," + github + ")", "([redacted],[redacted])"},
+		{"github oauth", "gho_" + strings.Repeat("a", 36), "[redacted]"},
+		{"github installation", "ghs_" + strings.Repeat("a", 36), "[redacted]"},
+		{"github user", "ghu_" + strings.Repeat("a", 36), "[redacted]"},
+		{"github fine-grained", "github_pat_" + strings.Repeat("B_0", 25), "[redacted]"},
+		{"npm", "npm_" + strings.Repeat("a0", 18), "[redacted]"},
+		{"openai legacy", "sk-" + strings.Repeat("a", 48), "[redacted]"},
+		{"openai project", "sk-proj-" + strings.Repeat("A_0-", 12), "[redacted]"},
+		{"anthropic", "sk-ant-api03-" + strings.Repeat("Z-z_123", 8), "[redacted]"},
+		{"aws", "key=AKIA" + strings.Repeat("1X", 8), "key=[redacted]"},
+		{"bearer", "Authorization: bearer\t" + strings.Repeat("abc_.1", 5) + "==.", "Authorization: [redacted]."},
+		{"bearer and key", "Bearer " + github + " then " + google, "[redacted] then [redacted]"},
+		{"near truncation", strings.Repeat("字", maxText-11) + " " + google, strings.Repeat("字", maxText-11) + " [redacted]"},
+		{"ordinary words", "Check sk-ant-model, github_pat_example, npm_install, agy and Bearer authentication.", "Check sk-ant-model, github_pat_example, npm_install, agy and Bearer authentication."},
+		{"short examples", "AIza-example ghp_example AKIA-example sk-test Bearer short", "AIza-example ghp_example AKIA-example sk-test Bearer short"},
+		{"google wrong length", google + "x", google + "x"},
+		{"embedded prefix", "prefix" + github, "prefix" + github},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got, ok := Clean(c.in); !ok || got != c.want {
+				t.Errorf("Clean = %q, %v; want %q", got, ok, c.want)
+			}
+		})
+	}
+}

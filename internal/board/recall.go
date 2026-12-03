@@ -83,8 +83,15 @@ type recallPick struct {
 type recallProgress struct{ done, total atomic.Int64 }
 
 type pvCache struct {
-	key   string
+	key   pvKey
 	lines []string
+}
+
+type pvKey struct {
+	entry  *recall.Entry
+	query  string
+	width  int
+	minute int64
 }
 
 type recallTickMsg struct{}
@@ -260,18 +267,17 @@ func (m recallModel) search(keep bool) (recallModel, tea.Cmd) {
 
 // show puts the results found where the cursor can be on them.
 func (m recallModel) show(results []recall.Result, keep bool) recallModel {
-	var path string
-	if r, ok := m.selected(); ok {
-		path = r.Path
-	}
+	prev, hadSelection := m.selected()
 	was := m.pvScroll
 	m.results, m.searching = results, false
-	m.sel = 0
-	if i := slices.IndexFunc(m.results, func(r recall.Result) bool { return r.Path == path }); keep && path != "" && i >= 0 {
-		m.sel = i
-		m.pvScroll = was // the same session: its preview stays where the user scrolled it
-	} else {
-		m.pvScroll = 0
+	m.sel, m.pvScroll = 0, 0
+	if keep && hadSelection && prev.Path != "" {
+		i := slices.IndexFunc(results, func(r recall.Result) bool {
+			return r.Path == prev.Path && r.ID == prev.ID && r.Source == prev.Source
+		})
+		if i >= 0 {
+			m.sel, m.pvScroll = i, was // the same session keeps its scroll position
+		}
 	}
 	return m.visible()
 }

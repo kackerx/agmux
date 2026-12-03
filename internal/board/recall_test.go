@@ -1087,7 +1087,7 @@ func TestRecallPreviewIsCached(t *testing.T) {
 	r, _ := m.selected()
 	m.previewContent(r, 40)
 	key := m.pvCache.key
-	if key == "" {
+	if key.entry == nil {
 		t.Fatal("not cached")
 	}
 	fake := func() { m.pvCache = &pvCache{key: key, lines: []string{"from the cache"}} }
@@ -1150,5 +1150,51 @@ func TestRecallAnswersOfAnOlderQueryAreDropped(t *testing.T) {
 		if m := tm.(recallModel); rids(m) != "s-gone" || m.searching {
 			t.Errorf("newer first %v: results %q searching %v", newerFirst, rids(m), m.searching)
 		}
+	}
+}
+
+func TestRecallSessionsSharingHistoryKeepTheirOwnSelectionAndPreview(t *testing.T) {
+	m := newRWorld(t).model()
+	session := func(id, sentence string) recall.Result {
+		return recall.Result{Entry: &recall.Entry{
+			Source: "agy", Head: recall.Head{ID: id, Path: "/history.jsonl"},
+			MTime: 1000, Users: []recall.Line{{Text: sentence}},
+		}}
+	}
+	first := session("one", "First conversation's sentence")
+	second := session("two", "Second conversation's sentence")
+	results := []recall.Result{first, second}
+	m = m.show(results, false)
+	m.sel, m.pvScroll = 1, 2
+	m = m.show(results, true)
+	if r, _ := m.selected(); r.ID != "two" || m.pvScroll != 2 {
+		t.Errorf("selection moved to %q, scroll %d", r.ID, m.pvScroll)
+	}
+	content := func(r recall.Result) string { return ansi.Strip(strings.Join(m.previewContent(r, 60), "\n")) }
+	if got := content(first); !strings.Contains(got, "First conversation's sentence") || !strings.Contains(got, "agy (your messages only)") {
+		t.Errorf("first preview %q", got)
+	}
+	if got := content(second); !strings.Contains(got, "Second conversation's sentence") || strings.Contains(got, "First conversation's sentence") {
+		t.Errorf("second preview %q", got)
+	}
+
+	// A history rewrite can change the sentences while keeping their timestamps.
+	rewritten := session("two", "Edited conversation's sentence")
+	if got := content(rewritten); !strings.Contains(got, "Edited conversation's sentence") {
+		t.Errorf("rewritten preview %q", got)
+	}
+}
+
+func TestRecallPanelLabelsNewSources(t *testing.T) {
+	m := newRWorld(t).model()
+	m.sources = []string{"agy", "claude", "codex", "pi"}
+	m.unticked = map[string]bool{"agy": true}
+	panel := func() string { return ansi.Strip(strings.Join(m.panelBox(), "\n")) }
+	if got := panel(); !strings.Contains(got, "[ ] agy (your messages only)") || !strings.Contains(got, "[x] codex") {
+		t.Errorf("English panel %q", got)
+	}
+	zh(t)
+	if got := panel(); !strings.Contains(got, "[ ] agy（仅用户消息）") || !strings.Contains(got, "[x] codex") {
+		t.Errorf("Chinese panel %q", got)
 	}
 }

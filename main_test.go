@@ -326,6 +326,10 @@ func TestSetupLanguage(t *testing.T) {
 // source, id, name, project, branch, mtime (UTC), hits, snippet. The cache is under $XDG_CACHE_HOME.
 func TestRecallDump(t *testing.T) {
 	claude, agent, cache := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("CODEX_HOME", "")
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("CODEX_HOME", "")
 	t.Setenv("CLAUDE_CONFIG_DIR", claude)
 	t.Setenv("PI_CODING_AGENT_DIR", agent)
 	t.Setenv("XDG_CACHE_HOME", cache)
@@ -459,6 +463,10 @@ func TestRecallDumpExitsOneWhenATranscriptIsUnreadable(t *testing.T) {
 		t.Skip("root reads everything")
 	}
 	claude := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("CODEX_HOME", "")
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("CODEX_HOME", "")
 	t.Setenv("CLAUDE_CONFIG_DIR", claude)
 	t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -472,5 +480,14 @@ func TestRecallDumpExitsOneWhenATranscriptIsUnreadable(t *testing.T) {
 	code := run([]string{"recall", "--dump"}, &out, &errs)
 	if code != 1 || !strings.Contains(out.String(), "good") || !strings.Contains(errs.String(), "bad.jsonl") {
 		t.Errorf("exit %d, out %q, err %q", code, out.String(), errs.String())
+	}
+}
+
+func TestRecallHelpListsSources(t *testing.T) {
+	for _, args := range [][]string{{"--help"}, {"-r", "--help"}, {"recall", "--help"}} {
+		var out, errs bytes.Buffer
+		if code := run(args, &out, &errs); code != 0 || errs.Len() != 0 || !strings.Contains(out.String(), "Claude Code, pi, codex, and agy") {
+			t.Errorf("%q: exit %d, stdout %q, stderr %q", args, code, out.String(), errs.String())
+		}
 	}
 }

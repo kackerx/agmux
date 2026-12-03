@@ -115,6 +115,7 @@ var zh = map[string]string{
 	"recall.scope_short.all":     "全部",
 	"recall.scope_short.project": "项目",
 	"recall.panel.sources":       "来源",
+	"recall.source.agy":          "agy（仅用户消息）",
 	"recall.panel.scope":         "范围",
 	"recall.panel.hint":          "%s 勾选 · %s 全选 · %s 清空 · %s 收起",
 	"recall.running":             "%s 在跑（%s）：到看板里跳过去",

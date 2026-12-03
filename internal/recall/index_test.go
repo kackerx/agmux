@@ -14,7 +14,7 @@ import (
 
 // spy is a Source that remembers where each Read started, and can fail on one transcript.
 type spy struct {
-	Source
+	transcriptSource
 	mu     sync.Mutex
 	reads  map[string][]int64
 	fail   string
@@ -38,7 +38,7 @@ func (s *spy) Read(path string, from int64) (Head, []Line, int64, error) {
 	if s.fail != "" && strings.HasSuffix(path, s.fail) {
 		return Head{}, nil, from, errors.New("unreadable")
 	}
-	return s.Source.Read(path, from)
+	return s.transcriptSource.Read(path, from)
 }
 
 func (s *spy) readsOf(name string) []int64 {
@@ -66,7 +66,7 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	root := t.TempDir()
-	return &world{t: t, root: root, cache: filepath.Join(t.TempDir(), "recall"), src: &spy{Source: Claude{Dir: root}}}
+	return &world{t: t, root: root, cache: filepath.Join(t.TempDir(), "recall"), src: &spy{transcriptSource: Claude{Dir: root}}}
 }
 
 func (w *world) transcript(id string, data []byte) string {
@@ -621,5 +621,78 @@ func TestConcurrentUpdatesTakeTurns(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(w.cache, ".tmp-*")); len(left) != 0 {
 		t.Errorf("temp files %v", left)
+	}
+}
+
+func TestIndexRebuildsV3CachesWithRedactedSentences(t *testing.T) {
+	root := t.TempDir()
+	key := "AIza" + strings.Repeat("x", 35)
+	ix := &Index{Dir: t.TempDir(), Sources: []Source{
+		Claude{Dir: root}, Pi{Dir: root}, Codex{Dir: root}, Agy{Dir: root},
+	}}
+	cachePaths := map[string]string{}
+	for i, c := range []struct{ path, prefix, suffix string }{
+		{"projects/proj/test.jsonl", `{"type":"user","message":{"role":"user","content":"`, `"}}`},
+		{"sessions/proj/test.jsonl", `{"type":"message","message":{"role":"user","content":"`, `"}}`},
+		{"sessions/2026/rollout-test.jsonl", `{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"`, `"}]}}`},
+		{"history.jsonl", `{"display":"`, `","timestamp":1795510150910,"workspace":"/work/test","conversationId":"agy-test"}`},
+	} {
+		p := filepath.Join(root, c.path)
+		data := c.prefix + key + c.suffix + "\n"
+		putTranscript(t, p, []byte(data))
+		fi, err := os.Stat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mtime, size := fi.ModTime().UnixNano(), fi.Size()
+		src := ix.Sources[i]
+		e := &Entry{
+			V: 3, Source: src.Name(), Head: Head{ID: "old-id", Path: p, Name: key},
+			MTime: mtime, Size: size, Offset: size, Users: []Line{{Text: key}},
+		}
+		var old any = e
+		if src.Name() == "agy" {
+			old = &historyCache{V: 3, Path: p, MTime: mtime, Size: size, Entries: []*Entry{e}}
+		}
+		cache := filepath.Join(ix.Dir, cacheName(src, p))
+		cachePaths[src.Name()] = cache
+		if err := save(cache, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	updateIndex(t, ix)
+	got := ix.Search("")
+	if len(got) != 4 {
+		t.Fatalf("indexed %d sessions, want 4", len(got))
+	}
+	for _, r := range got {
+		if r.V <= 3 || r.ID == "old-id" || r.Title() != "[redacted]" || r.Snippet.Text != "[redacted]" {
+			t.Errorf("%s returned an old or unredacted entry", r.Source)
+		}
+		b, err := os.ReadFile(cachePaths[r.Source])
+		if err != nil || strings.Contains(string(b), key) || !strings.Contains(string(b), "[redacted]") {
+			t.Errorf("%s cache was not rewritten with redaction: %v", r.Source, err)
+		}
+	}
+}
+
+func TestIndexDiscardsV3CacheIfTranscriptCannotBeRead(t *testing.T) {
+	w := newWorld(t)
+	path := w.transcript("unreadable", finished(t))
+	w.src.fail = filepath.Base(path)
+	ix := w.index()
+	if err := os.MkdirAll(ix.Dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cache := filepath.Join(ix.Dir, cacheName(w.src, path))
+	old := &Entry{V: 3, Source: "claude", Head: Head{Path: path}, Users: []Line{{Text: "AIza" + strings.Repeat("x", 35)}}}
+	if err := save(cache, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := ix.Update(); err == nil {
+		t.Fatal("expected a transcript read error")
+	}
+	if _, err := os.Stat(cache); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("old cache remains after a failed rebuild: %v", err)
 	}
 }

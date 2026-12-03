@@ -1,5 +1,5 @@
-// Package recall finds a closed agent session by what was said in it: it reads the transcripts of
-// the agents agmux knows (Claude Code, pi) into a small cache and matches sentences against it.
+// Package recall finds closed Claude Code, pi, Codex, and Antigravity CLI sessions
+// by matching sentences from their transcripts or input history.
 package recall
 
 import (
@@ -14,12 +14,29 @@ import (
 	"unicode/utf8"
 )
 
-// Source is one agent's transcripts. New agents (codex, opencode) are one more Source.
+// Source locates and resumes one agent's sessions. A transcriptSource or historySource
+// provides the corresponding reader.
 type Source interface {
-	Name() string                                              // "claude" | "pi"
-	Files() ([]string, error)                                  // every transcript on this machine
+	Name() string             // "claude" | "pi" | "codex" | "agy"
+	Files() ([]string, error) // every transcript or history file on this machine
+	Resume(h Head) []string   // the command that opens the session again
+}
+
+type transcriptSource interface {
+	Source
 	Read(path string, from int64) (Head, []Line, int64, error) // from byte offset from to the end: what the head says there (it may be only part of it), the new sentences, the offset to go on from
-	Resume(h Head) []string                                    // the command that opens the session again
+}
+
+// A historySource reads all the sessions in a shared file on each change.
+type historySource interface {
+	Source
+	Read(path string) ([]historySession, error)
+}
+
+type historySession struct {
+	Head
+	Lines     []Line
+	LastInput time.Time
 }
 
 // Head is what a transcript says about the session. Read gives only what it found in the part it
@@ -33,22 +50,27 @@ type Head struct {
 	Path   string `json:"path"`             // the transcript (Resume of pi needs it)
 	Custom bool   `json:"custom,omitempty"` // Name was given by the user (Claude's custom-title), not made up (ai-title)
 	Live   bool   `json:"-"`                // a running session: set by whoever knows what runs, never by a Source, never cached
+
+	FallbackCWD bool `json:"fallback_cwd,omitempty"` // Codex's first turn directory, until session metadata supplies its cwd
+	defaultName bool // an inferred title in this read, used only when no title is known yet
 }
 
 // Merge is h with what a later part of the transcript says: the session id and the directory it
-// started in stay as first seen (a session may cd), the name, branch and agent are the latest; a
-// name the user gave stays over one that was made up.
+// started in stay as first seen (a session may cd), with metadata preferred over a fallback cwd.
+// The branch and agent are the latest. An inferred title fills a blank, and a custom title
+// stays over an automatic title.
 func (h Head) Merge(later Head) Head {
 	if h.ID == "" {
 		h.ID = later.ID
 	}
-	if h.CWD == "" {
+	if later.CWD != "" && (h.CWD == "" || h.FallbackCWD && !later.FallbackCWD) {
 		h.CWD = later.CWD
+		h.FallbackCWD = later.FallbackCWD
 	}
 	if h.Path == "" {
 		h.Path = later.Path
 	}
-	if later.Name != "" && (later.Custom || !h.Custom) {
+	if later.Name != "" && (later.Custom || !h.Custom) && (!later.defaultName || h.Name == "") {
 		h.Name, h.Custom = later.Name, later.Custom
 	}
 	for _, f := range []struct{ to, from *string }{{&h.Branch, &later.Branch}, {&h.Agent, &later.Agent}} {
@@ -83,8 +105,19 @@ var noise = []string{
 	"<task-notification", "<system-reminder", "[Request interrupted",
 }
 
-// Clean is the sentence a text makes: white space folded to single spaces, cut to maxText characters;
-// ok is false for what is noise (see noise) or too short to find anything by.
+// Match a credential plus its trailing separator so a fixed-length rule cannot match
+// the prefix of a longer token. Preserve the separator when replacing the credential.
+var secretToken = regexp.MustCompile(`\b(?:` +
+	`AIza[0-9A-Za-z_-]{35}|` +
+	`gh[pousr]_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{24,}|` +
+	`npm_[0-9A-Za-z]{36}|` +
+	`sk-[0-9A-Za-z_-]{24,}|` +
+	`AKIA[0-9A-Z]{16}|` +
+	`(?i:bearer) [0-9A-Za-z._~+/-]{23,}[0-9A-Za-z_~+/-]=*` +
+	`)([^0-9A-Za-z_-]|$)`)
+
+// Clean folds white space, redacts credentials, and cuts the sentence to maxText characters.
+// ok is false for noise or text too short to search.
 func Clean(text string) (s string, ok bool) {
 	text = strings.TrimSpace(pasted.ReplaceAllString(text, ""))
 	for _, n := range noise {
@@ -93,6 +126,7 @@ func Clean(text string) (s string, ok bool) {
 		}
 	}
 	s = strings.Join(strings.Fields(text), " ")
+	s = secretToken.ReplaceAllString(s, "[redacted]${1}")
 	if utf8.RuneCountInString(s) < minText {
 		return "", false
 	}
